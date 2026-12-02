@@ -1,3 +1,56 @@
-# 小工具箱
+# 小工具箱 · 孙新奥的个人主页
 
-孙新奥的个人主页与在线小工具。
+一个纯静态的个人网站，包含自我介绍、项目展示和一组浏览器本地运行的小工具。
+
+## 在线地址
+
+部署到 GitHub Pages 后：`https://<用户名>.github.io/`
+
+## 工具
+
+| 工具 | 说明 |
+| --- | --- |
+| 二维码生成 | 文字 / 链接生成二维码，支持中文（UTF-8），可下载 PNG |
+| 图片取色器 | 上传或粘贴图片，点击取色，显示 HEX / RGB / HSL，并提取 8 色主色板 |
+| 单位换算 | 长度、重量、温度、面积、体积、速度、数据存储、时间 |
+| 进制转换 | 二进制 / 八进制 / 十进制 / 十六进制实时联动，支持大整数 |
+| 时间戳转换 | 时间戳与日期时间互转，支持秒 / 毫秒、本地时间与 UTC |
+
+## 本地打开
+
+直接双击 `index.html` 即可，无需安装任何东西。
+
+也可以起一个本地服务器（可选）：
+
+```bash
+python -m http.server 8765
+# 然后访问 http://127.0.0.1:8765/
+```
+
+## 技术说明
+
+- 纯 HTML / CSS / JavaScript，无构建步骤、无框架、无后端。
+- 所有计算和图片处理都在浏览器本地完成，**不会上传任何数据**。
+- 二维码生成使用 [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)（MIT），并加载 UTF-8 补丁以正确编码中文。
+- 支持亮色 / 暗色主题，主题偏好保存在浏览器 localStorage。
+
+## 目录结构
+
+```
+.
+├── index.html              个人主页
+├── css/style.css           共用样式
+├── js/common.js            主题切换、复制、Toast
+├── js/qrcode.js            二维码生成库
+├── js/qrcode_UTF8.js       中文 UTF-8 补丁
+└── general/
+    ├── qrcode.html
+    ├── color.html
+    ├── unit.html
+    ├── base.html
+    └── timestamp.html
+```
+
+## 许可
+
+页面代码可自由参考。第三方库版权归原作者所有，见 `js/qrcode.js` 文件头。

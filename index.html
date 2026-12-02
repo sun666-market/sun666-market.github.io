@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>孙新奥 · 小工具箱</title>
+  <meta name="description" content="孙新奥的个人主页与小工具箱：电气工程在读，喜欢摄影、嵌入式和折腾各种小工具。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="#about">关于</a>
+      <a href="#projects">项目</a>
+      <a href="#tools">工具</a>
+      <a href="#contact">联系</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main>
+    <!-- ================= Hero ================= -->
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-inner">
+          <div class="avatar" aria-hidden="true">孙</div>
+          <div class="hero-text">
+            <h1>你好，我是 <span class="grad">孙新奥</span></h1>
+            <p class="hero-sub">
+              成都工业学院电气与电子工程学院的大一学生。喜欢在硬件和软件之间来回折腾——
+              焊过板子、写过桌面宠物，也扛着相机出门拍照。
+            </p>
+            <div class="tag-row">
+              <span class="tag">电气工程</span>
+              <span class="tag">摄影</span>
+              <span class="tag">STM32</span>
+              <span class="tag">Python</span>
+              <span class="tag">Photoshop</span>
+            </div>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#tools">进入工具箱 →</a>
+              <a class="btn" href="#about">认识我</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 关于 ================= -->
+    <section class="section" id="about">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">About</span>
+          <h2>关于我</h2>
+          <p>一个把课业、项目和爱好混在一起折腾的大一学生。</p>
+        </div>
+        <div class="grid grid-3">
+          <div class="card">
+            <div class="card-icon">📘</div>
+            <h3>学习</h3>
+            <p>电气与电子工程专业。正在啃电路、单片机和英语，备考四级，期末周也在认真过。</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🔧</div>
+            <h3>折腾</h3>
+            <p>用 STM32 做循迹小车，用 Python 写桌面宠物和本地知识库。喜欢把想法做成能跑起来的东西。</p>
+          </div>
+          <div class="card">
+            <div class="card-icon">📷</div>
+            <h3>拍摄</h3>
+            <p>喜欢拍照，主要用 Photoshop 和手机修图，偶尔在成都找 coser 拍互勉 TFP。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 项目 ================= -->
+    <section class="section" id="projects">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Projects</span>
+          <h2>做过的东西</h2>
+          <p>从一块开发板到一个桌面程序，都是自己一点点磨出来的。</p>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-icon">🚗</div>
+            <h3>HW-871 红外循迹小车</h3>
+            <p>基于 STM32F103C8 的五路红外循迹小车，TCRT5000 传感器阵列配合 TB6612 电机驱动，中间探头控制启停。</p>
+            <div class="meta">
+              <span class="chip">STM32</span>
+              <span class="chip">C</span>
+              <span class="chip">嵌入式</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-icon">🐟</div>
+            <h3>大肥鱼桌面宠物</h3>
+            <p>PySide6 写的桌面宠物，会动、能调用工具，还接了本地 Whisper 语音输入。</p>
+            <div class="meta">
+              <span class="chip">Python</span>
+              <span class="chip">PySide6</span>
+              <span class="chip">桌面应用</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-icon">📚</div>
+            <h3>个人知识库</h3>
+            <p>本地运行的笔记与日记检索系统，BM25 加本地向量混合检索，日记已经做过 OCR。</p>
+            <div class="meta">
+              <span class="chip">检索</span>
+              <span class="chip">Python</span>
+              <span class="chip">本地优先</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-icon">👁️</div>
+            <h3>庐山派 K230 视觉</h3>
+            <p>用 CanMV 和 MicroPython 在庐山派 K230 上做视觉相关的小实验。</p>
+            <div class="meta">
+              <span class="chip">K230</span>
+              <span class="chip">MicroPython</span>
+              <span class="chip">计算机视觉</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 工具箱 ================= -->
+    <section class="section" id="tools">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Toolbox</span>
+          <h2>小工具箱</h2>
+          <p>全部在浏览器本地运行，不上传任何数据。双击即用，手机上也能打开。</p>
+        </div>
+        <div class="grid grid-3">
+          <a class="card clickable" href="general/qrcode.html">
+            <div class="card-icon">🔳</div>
+            <h3>二维码生成</h3>
+            <p>文字或链接一键生成二维码，可调整尺寸并下载 PNG。</p>
+            <div class="meta"><span class="chip">离线生成</span><span class="chip">可下载</span></div>
+          </a>
+          <a class="card clickable" href="general/color.html">
+            <div class="card-icon">🎨</div>
+            <h3>图片取色器</h3>
+            <p>上传图片点一下取色，得到 HEX / RGB / HSL，还能提取主色板。</p>
+            <div class="meta"><span class="chip">取色</span><span class="chip">主色板</span></div>
+          </a>
+          <a class="card clickable" href="general/unit.html">
+            <div class="card-icon">📏</div>
+            <h3>单位换算</h3>
+            <p>长度、重量、温度、面积、体积、速度、存储、时间，实时换算。</p>
+            <div class="meta"><span class="chip">实时</span><span class="chip">多单位</span></div>
+          </a>
+          <a class="card clickable" href="general/base.html">
+            <div class="card-icon">🔢</div>
+            <h3>进制转换</h3>
+            <p>二进制、八进制、十进制、十六进制实时联动，写代码时随手用。</p>
+            <div class="meta"><span class="chip">2/8/10/16</span><span class="chip">实时</span></div>
+          </a>
+          <a class="card clickable" href="general/timestamp.html">
+            <div class="card-icon">⏱️</div>
+            <h3>时间戳转换</h3>
+            <p>时间戳和日期时间互转，支持秒与毫秒，再也不用打开搜索引擎。</p>
+            <div class="meta"><span class="chip">秒/毫秒</span><span class="chip">本地时区</span></div>
+          </a>
+          <div class="card" aria-disabled="true">
+            <div class="card-icon">🧰</div>
+            <h3>更多工具</h3>
+            <p>番茄钟、四级单词卡、倒计时正在做，下个版本上线。</p>
+            <div class="meta"><span class="chip">即将上线</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 联系 ================= -->
+    <section class="section" id="contact">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Contact</span>
+          <h2>联系我</h2>
+          <p>想聊摄影、嵌入式，或者发现工具哪里不好用，都欢迎找我。</p>
+        </div>
+        <div class="panel">
+          <div class="result-list">
+            <div class="result-row">
+              <span class="label">邮箱</span>
+              <span class="result-value">sunxinao666@gmail.com</span>
+              <button class="copy-btn" type="button" data-copy=".result-value">复制</button>
+            </div>
+            <div class="result-row">
+              <span class="label">GitHub</span>
+              <span class="result-value empty">部署后补上仓库链接</span>
+              <button class="copy-btn" type="button" disabled>复制</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>纯 HTML / CSS / JS 手写 · 数据只在本机浏览器里处理</span>
+    </div>
+  </footer>
+
+  <script src="js/common.js"></script>
+</body>
+</html>
