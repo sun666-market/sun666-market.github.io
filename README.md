@@ -4,7 +4,7 @@
 
 ## 在线地址
 
-部署到 GitHub Pages 后：`https://<用户名>.github.io/`
+https://sun666-market.github.io/
 
 ## 工具
 
