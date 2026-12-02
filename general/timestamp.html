@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>时间戳转换 · 小工具箱</title>
+  <meta name="description" content="时间戳与日期时间互相转换，支持秒和毫秒，自动显示本地时间和 UTC。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>时间戳转换</h1>
+        <p>时间戳和日期时间互转，支持秒与毫秒。默认使用你电脑的本地时区。</p>
+      </div>
+
+      <!-- 当前时间 -->
+      <div class="panel">
+        <h2>现在</h2>
+        <div class="now-badge">
+          <span id="nowText">—</span>
+          <small id="nowDate"></small>
+        </div>
+        <div class="result-list" style="margin-top:14px">
+          <div class="result-row">
+            <span class="label">秒</span>
+            <span class="result-value mono" id="nowSec">—</span>
+            <button class="copy-btn" type="button" data-copy="#nowSec">复制</button>
+          </div>
+          <div class="result-row">
+            <span class="label">毫秒</span>
+            <span class="result-value mono" id="nowMs">—</span>
+            <button class="copy-btn" type="button" data-copy="#nowMs">复制</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tool-layout" style="margin-top:16px">
+        <!-- 时间戳 -> 日期 -->
+        <div class="panel">
+          <h2>时间戳 → 日期时间</h2>
+          <div class="row">
+            <div class="field" style="margin-bottom:0">
+              <label for="tsInput">时间戳</label>
+              <input class="input mono" id="tsInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="例如 1766131200">
+            </div>
+            <div class="field shrink" style="margin-bottom:0;flex:0 0 110px">
+              <label for="tsUnit">单位</label>
+              <select class="select" id="tsUnit">
+                <option value="s" selected>秒</option>
+                <option value="ms">毫秒</option>
+              </select>
+            </div>
+          </div>
+          <div class="hint" id="tsHint" style="margin-top:10px">输入后会实时转换。</div>
+
+          <div class="result-list" style="margin-top:14px">
+            <div class="result-row">
+              <span class="label">本地时间</span>
+              <span class="result-value mono" id="tsLocal">—</span>
+              <button class="copy-btn" type="button" data-copy="#tsLocal">复制</button>
+            </div>
+            <div class="result-row">
+              <span class="label">UTC</span>
+              <span class="result-value mono" id="tsUtc">—</span>
+              <button class="copy-btn" type="button" data-copy="#tsUtc">复制</button>
+            </div>
+            <div class="result-row">
+              <span class="label">ISO 8601</span>
+              <span class="result-value mono" id="tsIso">—</span>
+              <button class="copy-btn" type="button" data-copy="#tsIso">复制</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 日期 -> 时间戳 -->
+        <div class="panel">
+          <h2>日期时间 → 时间戳</h2>
+          <div class="field">
+            <label for="dtInput">选择日期和时间</label>
+            <input class="input mono" id="dtInput" type="datetime-local" step="1">
+          </div>
+          <div class="qr-actions" style="margin-top:0">
+            <button class="btn btn-sm" id="dtNow" type="button">填入现在</button>
+            <button class="btn btn-sm" id="dtClear" type="button">清空</button>
+          </div>
+
+          <div class="result-list" style="margin-top:14px">
+            <div class="result-row">
+              <span class="label">秒</span>
+              <span class="result-value mono" id="dtSec">—</span>
+              <button class="copy-btn" type="button" data-copy="#dtSec">复制</button>
+            </div>
+            <div class="result-row">
+              <span class="label">毫秒</span>
+              <span class="result-value mono" id="dtMs">—</span>
+              <button class="copy-btn" type="button" data-copy="#dtMs">复制</button>
+            </div>
+          </div>
+          <div class="hint" id="dtHint" style="margin-top:10px">按本地时区解析。</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地计算 · 数据不出浏览器</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+
+      var nowText = $('#nowText');
+      var nowDate = $('#nowDate');
+      var nowSec = $('#nowSec');
+      var nowMs = $('#nowMs');
+
+      var tsInput = $('#tsInput');
+      var tsUnit = $('#tsUnit');
+      var tsHint = $('#tsHint');
+      var tsLocal = $('#tsLocal');
+      var tsUtc = $('#tsUtc');
+      var tsIso = $('#tsIso');
+
+      var dtInput = $('#dtInput');
+      var dtSec = $('#dtSec');
+      var dtMs = $('#dtMs');
+      var dtHint = $('#dtHint');
+
+      function pad(n, len) {
+        return String(n).padStart(len || 2, '0');
+      }
+
+      function formatLocal(d) {
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+          ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+      }
+
+      function formatUtc(d) {
+        return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) +
+          ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' UTC';
+      }
+
+      function fmtUtcOffset() {
+        var off = -new Date().getTimezoneOffset();
+        var sign = off >= 0 ? '+' : '-';
+        var abs = Math.abs(off);
+        return 'UTC' + sign + pad(Math.floor(abs / 60)) + ':' + pad(abs % 60);
+      }
+
+      /* ---------- 当前时间 ---------- */
+      function tick() {
+        var d = new Date();
+        var ms = d.getTime();
+        var sec = Math.floor(ms / 1000);
+        nowSec.textContent = String(sec);
+        nowMs.textContent = String(ms);
+        nowText.textContent = formatLocal(d);
+        nowDate.textContent = fmtUtcOffset() + ' · ' + d.toLocaleDateString('zh-CN', { weekday: 'long' });
+      }
+
+      /* ---------- 时间戳 -> 日期 ---------- */
+      function tsConvert() {
+        var raw = tsInput.value.trim();
+        tsInput.classList.remove('invalid');
+
+        if (!raw) {
+          tsLocal.textContent = tsUtc.textContent = tsIso.textContent = '—';
+          tsHint.className = 'hint';
+          tsHint.textContent = '输入后会实时转换。';
+          return;
+        }
+
+        var n = Number(raw);
+        if (!isFinite(n) || Math.floor(n) !== n) {
+          tsInput.classList.add('invalid');
+          tsLocal.textContent = tsUtc.textContent = tsIso.textContent = '—';
+          tsHint.className = 'hint warn';
+          tsHint.textContent = '请输入整数时间戳。';
+          return;
+        }
+
+        var ms = tsUnit.value === 's' ? n * 1000 : n;
+        var d = new Date(ms);
+        if (isNaN(d.getTime())) {
+          tsInput.classList.add('invalid');
+          tsLocal.textContent = tsUtc.textContent = tsIso.textContent = '—';
+          tsHint.className = 'hint warn';
+          tsHint.textContent = '超出可以表示的时间范围。';
+          return;
+        }
+
+        tsLocal.textContent = formatLocal(d) + ' ' + fmtUtcOffset();
+        tsUtc.textContent = formatUtc(d);
+        tsIso.textContent = d.toISOString();
+        tsHint.className = 'hint';
+        tsHint.textContent = (tsUnit.value === 's' ? '按秒' : '按毫秒') + '解析';
+      }
+
+      /* ---------- 日期 -> 时间戳 ---------- */
+      function dtConvert() {
+        var v = dtInput.value;
+        dtSec.textContent = dtMs.textContent = '—';
+
+        if (!v) {
+          dtHint.className = 'hint';
+          dtHint.textContent = '按本地时区解析。';
+          return;
+        }
+
+        var d = new Date(v);
+        if (isNaN(d.getTime())) {
+          dtHint.className = 'hint warn';
+          dtHint.textContent = '时间格式不正确。';
+          return;
+        }
+
+        var ms = d.getTime();
+        dtMs.textContent = String(ms);
+        dtSec.textContent = String(Math.floor(ms / 1000));
+        dtHint.className = 'hint';
+        dtHint.textContent = '按本地时区（' + fmtUtcOffset() + '）解析。';
+      }
+
+      function nowForInput() {
+        var d = new Date();
+        var v = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+          'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+        dtInput.value = v;
+        dtConvert();
+      }
+
+      tsInput.addEventListener('input', tsConvert);
+      tsUnit.addEventListener('change', tsConvert);
+
+      dtInput.addEventListener('input', dtConvert);
+      dtInput.addEventListener('change', dtConvert);
+      $('#dtNow').addEventListener('click', nowForInput);
+      $('#dtClear').addEventListener('click', function () {
+        dtInput.value = '';
+        dtConvert();
+      });
+
+      // 时间戳页默认填「现在」
+      tsInput.value = String(Math.floor(Date.now() / 1000));
+      tsConvert();
+      nowForInput();
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>

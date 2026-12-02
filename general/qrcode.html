@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>二维码生成 · 小工具箱</title>
+  <meta name="description" content="在线生成二维码，支持文字和链接，本地生成不上传，可下载 PNG。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>二维码生成</h1>
+        <p>输入文字或链接，实时生成可扫描的二维码。全部在本地完成，不会上传。</p>
+      </div>
+
+      <div class="tool-layout">
+        <div class="panel">
+          <div class="field">
+            <label for="qrText">内容</label>
+            <textarea class="textarea" id="qrText" placeholder="输入网址或任意文字，例如：https://example.com" spellcheck="false"></textarea>
+            <div class="hint" id="qrHint">支持中文；内容越长，二维码越密。</div>
+          </div>
+
+          <div class="row">
+            <div class="field" style="margin-bottom:0">
+              <label for="qrLevel">纠错级别</label>
+              <select class="select" id="qrLevel">
+                <option value="L">L · 低（约 7%）</option>
+                <option value="M" selected>M · 中（约 15%）</option>
+                <option value="Q">Q · 较高（约 25%）</option>
+                <option value="H">H · 高（约 30%）</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label for="qrSize">每个模块的像素</label>
+              <select class="select" id="qrSize">
+                <option value="4">小 · 4px</option>
+                <option value="6" selected>中 · 6px</option>
+                <option value="8">大 · 8px</option>
+                <option value="10">更大 · 10px</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="qr-actions">
+            <button class="btn btn-primary" id="qrDownload" type="button" disabled>下载 PNG</button>
+            <button class="btn" id="qrClear" type="button">清空</button>
+          </div>
+          <div class="hint" id="qrMeta" style="margin-top:12px">等待输入…</div>
+        </div>
+
+        <div class="panel">
+          <div class="qr-box">
+            <img id="qrImg" alt="生成的二维码" style="display:none">
+            <div class="placeholder" id="qrPlaceholder">二维码会显示在这里<br><span style="font-size:12px">（输入内容后自动生成）</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地生成 · 数据不出浏览器</span>
+    </div>
+  </footer>
+
+  <script src="../js/qrcode.js"></script>
+  <script src="../js/qrcode_UTF8.js"></script>
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+      var input = $('#qrText');
+      var level = $('#qrLevel');
+      var size = $('#qrSize');
+      var img = $('#qrImg');
+      var placeholder = $('#qrPlaceholder');
+      var meta = $('#qrMeta');
+      var hint = $('#qrHint');
+      var downloadBtn = $('#qrDownload');
+      var clearBtn = $('#qrClear');
+      var lastUrl = '';
+      var timer = null;
+
+      function showEmpty(msg) {
+        img.style.display = 'none';
+        img.removeAttribute('src');
+        placeholder.style.display = '';
+        lastUrl = '';
+        downloadBtn.disabled = true;
+        meta.textContent = msg || '等待输入…';
+      }
+
+      function render() {
+        var text = input.value.trim();
+        if (!text) { showEmpty(); return; }
+
+        try {
+          var qr = qrcode(0, level.value);
+          qr.addData(text);
+          qr.make();
+
+          var cell = parseInt(size.value, 10) || 6;
+          var url = qr.createDataURL(cell, cell * 4);
+
+          lastUrl = url;
+          img.src = url;
+          img.style.display = 'block';
+          placeholder.style.display = 'none';
+          downloadBtn.disabled = false;
+
+          var modules = qr.getModuleCount();
+          var px = modules * cell + cell * 8;
+          meta.textContent = '模块 ' + modules + ' × ' + modules + ' · 图片约 ' + px + ' × ' + px + ' px';
+          hint.className = 'hint';
+          hint.textContent = '支持中文；内容越长，二维码越密。';
+        } catch (err) {
+          showEmpty('生成失败');
+          hint.className = 'hint warn';
+          hint.textContent = '内容太长，超出了二维码容量，请缩短内容，或把纠错级别调低。';
+          meta.textContent = '内容超长';
+        }
+      }
+
+      function schedule() {
+        clearTimeout(timer);
+        timer = setTimeout(render, 220);
+      }
+
+      input.addEventListener('input', schedule);
+      level.addEventListener('change', render);
+      size.addEventListener('change', render);
+
+      clearBtn.addEventListener('click', function () {
+        input.value = '';
+        showEmpty();
+        hint.className = 'hint';
+        hint.textContent = '支持中文；内容越长，二维码越密。';
+        input.focus();
+      });
+
+      downloadBtn.addEventListener('click', function () {
+        if (!lastUrl) return;
+        var image = new Image();
+        image.onload = function () {
+          var scale = 2; // 放大两倍，打印和分享更清楚
+          var canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth * scale;
+          canvas.height = image.naturalHeight * scale;
+          var ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+          canvas.toBlob(function (blob) {
+            if (!blob) { window.TB.toast('下载失败'); return; }
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'qrcode-' + Date.now() + '.png';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+            window.TB.toast('已下载 PNG');
+          }, 'image/png');
+        };
+        image.onerror = function () { window.TB.toast('图片加载失败'); };
+        image.src = lastUrl;
+      });
+
+      // 打开页面时给个默认示例，方便直接看效果
+      input.value = 'https://example.com';
+      render();
+    })();
+  </script>
+</body>
+</html>

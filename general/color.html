@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>图片取色器 · 小工具箱</title>
+  <meta name="description" content="上传图片点选取色，查看 HEX/RGB/HSL 并提取主色板，全部在本地完成。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>图片取色器</h1>
+        <p>上传或粘贴一张图片，点击任意位置取色，自动提取主色板。图片不会上传。</p>
+      </div>
+
+      <div class="panel">
+        <label class="drop-zone" id="dropZone" for="fileInput">
+          <strong>点击选择图片，或把图片拖到这里</strong>
+          <span>也可以直接 Ctrl+V 粘贴截图 · 支持 JPG / PNG / WebP</span>
+          <input type="file" id="fileInput" accept="image/*">
+        </label>
+        <canvas id="pickCanvas" hidden></canvas>
+        <div class="hint" id="canvasHint" style="margin-top:10px;display:none">点击图片上的任意位置取色。</div>
+      </div>
+
+      <div class="tool-layout" style="margin-top:16px">
+        <div class="panel">
+          <h2>取到的颜色</h2>
+          <div class="color-row">
+            <div class="mini-swatch" id="pickedSwatch"></div>
+            <div style="flex:1;min-width:0">
+              <div class="result-list">
+                <div class="result-row">
+                  <span class="label">HEX</span>
+                  <span class="result-value mono" id="hexVal">—</span>
+                  <button class="copy-btn" type="button" data-copy="#hexVal">复制</button>
+                </div>
+                <div class="result-row">
+                  <span class="label">RGB</span>
+                  <span class="result-value mono" id="rgbVal">—</span>
+                  <button class="copy-btn" type="button" data-copy="#rgbVal">复制</button>
+                </div>
+                <div class="result-row">
+                  <span class="label">HSL</span>
+                  <span class="result-value mono" id="hslVal">—</span>
+                  <button class="copy-btn" type="button" data-copy="#hslVal">复制</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="hint" style="margin-top:12px">手机上长按 HEX 值也可以复制。</div>
+        </div>
+
+        <div class="panel">
+          <h2>主色板</h2>
+          <div class="palette" id="palette">
+            <div class="hint">上传图片后显示主要颜色的 8 色板，点击色块可复制。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地处理 · 图片不出浏览器</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+      var dropZone = $('#dropZone');
+      var fileInput = $('#fileInput');
+      var canvas = $('#pickCanvas');
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      var canvasHint = $('#canvasHint');
+      var swatch = $('#pickedSwatch');
+      var hexVal = $('#hexVal');
+      var rgbVal = $('#rgbVal');
+      var hslVal = $('#hslVal');
+      var palette = $('#palette');
+      var MAX_SIDE = 1200;
+
+      function hex2(n) { return n.toString(16).padStart(2, '0'); }
+
+      function rgbToHsl(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        var max = Math.max(r, g, b), min = Math.min(r, g, b);
+        var h = 0, s = 0, l = (max + min) / 2;
+        if (max !== min) {
+          var d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+          else if (max === g) h = (b - r) / d + 2;
+          else h = (r - g) / d + 4;
+          h /= 6;
+        }
+        return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+      }
+
+      function setPicked(r, g, b) {
+        var hex = '#' + hex2(r) + hex2(g) + hex2(b);
+        var hsl = rgbToHsl(r, g, b);
+        swatch.style.background = hex;
+        hexVal.textContent = hex.toUpperCase();
+        rgbVal.textContent = 'rgb(' + r + ', ' + g + ', ' + b + ')';
+        hslVal.textContent = 'hsl(' + hsl[0] + ', ' + hsl[1] + '%, ' + hsl[2] + '%)';
+      }
+
+      function pickAt(clientX, clientY) {
+        if (!canvas.width) return;
+        var rect = canvas.getBoundingClientRect();
+        var x = Math.floor((clientX - rect.left) * canvas.width / rect.width);
+        var y = Math.floor((clientY - rect.top) * canvas.height / rect.height);
+        if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) return;
+        var d = ctx.getImageData(x, y, 1, 1).data;
+        setPicked(d[0], d[1], d[2]);
+      }
+
+      /* ---------- 主色板 ---------- */
+      function buildPalette() {
+        var w = canvas.width, h = canvas.height;
+        if (!w || !h) return;
+        var data = ctx.getImageData(0, 0, w, h).data;
+        var buckets = Object.create(null);
+        var step = Math.max(1, Math.floor(Math.sqrt(w * h / 40000))); // 最多采样约 4 万点
+
+        for (var y = 0; y < h; y += step) {
+          for (var x = 0; x < w; x += step) {
+            var i = (y * w + x) * 4;
+            var a = data[i + 3];
+            if (a < 128) continue; // 透明像素跳过
+            var r = data[i], g = data[i + 1], b = data[i + 2];
+            // 每通道 5 位量化，合并相近颜色
+            var key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+            var bucket = buckets[key];
+            if (!bucket) bucket = buckets[key] = { n: 0, r: 0, g: 0, b: 0 };
+            bucket.n++; bucket.r += r; bucket.g += g; bucket.b += b;
+          }
+        }
+
+        var list = Object.keys(buckets).map(function (k) {
+          var b = buckets[k];
+          return {
+            n: b.n,
+            r: Math.round(b.r / b.n),
+            g: Math.round(b.g / b.n),
+            b: Math.round(b.b / b.n)
+          };
+        }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8);
+
+        palette.innerHTML = '';
+        if (!list.length) {
+          palette.innerHTML = '<div class="hint">没有读到有效像素。</div>';
+          return;
+        }
+        list.forEach(function (c) {
+          var hex = '#' + hex2(c.r) + hex2(c.g) + hex2(c.b);
+          var el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'sw';
+          el.style.background = hex;
+          el.title = hex.toUpperCase();
+          var label = document.createElement('span');
+          label.textContent = hex.toUpperCase();
+          el.appendChild(label);
+          el.addEventListener('click', function () {
+            setPicked(c.r, c.g, c.b);
+            window.TB.copyText(hex.toUpperCase(), '已复制 ' + hex.toUpperCase());
+          });
+          palette.appendChild(el);
+        });
+      }
+
+      /* ---------- 载入图片 ---------- */
+      function loadImage(src, name) {
+        var image = new Image();
+        image.onload = function () {
+          var iw = image.naturalWidth, ih = image.naturalHeight;
+          var scale = Math.min(1, MAX_SIDE / Math.max(iw, ih));
+          canvas.width = Math.max(1, Math.round(iw * scale));
+          canvas.height = Math.max(1, Math.round(ih * scale));
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+          canvas.hidden = false;
+          dropZone.style.display = 'none';
+          canvasHint.style.display = '';
+          canvasHint.textContent = '点击图片上的任意位置取色。' + (name ? '当前：' + name : '');
+          buildPalette();
+
+          var d = ctx.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data;
+          setPicked(d[0], d[1], d[2]);
+        };
+        image.onerror = function () { window.TB.toast('图片打不开，换个格式试试'); };
+        image.src = src;
+      }
+
+      function handleFile(file) {
+        if (!file) return;
+        if (!/^image\//.test(file.type)) { window.TB.toast('请选择图片文件'); return; }
+        var reader = new FileReader();
+        reader.onload = function (e) { loadImage(e.target.result, file.name); };
+        reader.onerror = function () { window.TB.toast('读取失败'); };
+        reader.readAsDataURL(file);
+      }
+
+      fileInput.addEventListener('change', function () {
+        handleFile(fileInput.files && fileInput.files[0]);
+        fileInput.value = ''; // 允许重复选择同一文件
+      });
+
+      ['dragenter', 'dragover'].forEach(function (type) {
+        dropZone.addEventListener(type, function (e) {
+          e.preventDefault();
+          dropZone.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach(function (type) {
+        dropZone.addEventListener(type, function (e) {
+          e.preventDefault();
+          dropZone.classList.remove('dragover');
+        });
+      });
+      dropZone.addEventListener('drop', function (e) {
+        var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        handleFile(file);
+      });
+
+      // 支持粘贴截图
+      document.addEventListener('paste', function (e) {
+        var items = (e.clipboardData || {}).items || [];
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.indexOf('image') === 0) {
+            handleFile(items[i].getAsFile());
+            e.preventDefault();
+            return;
+          }
+        }
+      });
+
+      canvas.addEventListener('click', function (e) { pickAt(e.clientX, e.clientY); });
+
+      // 鼠标在图上移动时实时预览颜色
+      canvas.addEventListener('mousemove', function (e) { pickAt(e.clientX, e.clientY); });
+      canvas.addEventListener('touchstart', function (e) {
+        var t = e.touches[0];
+        if (t) pickAt(t.clientX, t.clientY);
+      }, { passive: true });
+    })();
+  </script>
+</body>
+</html>
