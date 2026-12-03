@@ -69,6 +69,30 @@
           <div class="hint" style="margin-top:14px">
             玩归玩，别勉强别人做不愿意的事；涉及隐私的问题可以跳过。
           </div>
+
+          <details class="ai-setup" id="aiSetup">
+            <summary>AI 出题设置（可选）</summary>
+            <div class="field">
+              <label for="aiKey">DeepSeek API Key</label>
+              <input class="input" id="aiKey" type="password" autocomplete="off" spellcheck="false"
+                     placeholder="sk-...">
+            </div>
+            <div class="field">
+              <label for="aiModel">模型</label>
+              <select class="input" id="aiModel">
+                <option value="deepseek-flash">deepseek-flash · 快、便宜</option>
+                <option value="deepseek-v4-pro">deepseek-v4-pro · 慢、更会出题</option>
+              </select>
+            </div>
+            <div class="qr-actions">
+              <button class="btn btn-primary" id="aiSave" type="button">保存</button>
+              <button class="btn" id="aiClear" type="button">清除</button>
+            </div>
+            <div class="hint" id="aiKeyState" style="margin-top:10px"></div>
+            <div class="hint" style="margin-top:8px">
+              和塔罗、算卦页共用同一个 Key。Key 只存在你自己的浏览器里，出题时直接发往 api.deepseek.com，本站没有服务器，也不会上传。
+            </div>
+          </details>
         </div>
 
         <div class="panel">
@@ -97,7 +121,10 @@
       <div class="panel" id="playPanel" hidden>
         <div class="play-head">
           <h2 id="modeTitle">真心话</h2>
-          <button class="btn" id="shuffleBtn" type="button">换一换</button>
+          <div class="play-actions">
+            <button class="btn" id="aiGenBtn" type="button">AI 出题</button>
+            <button class="btn" id="shuffleBtn" type="button">换一换</button>
+          </div>
         </div>
         <ol class="dice-list" id="list"></ol>
         <div class="hint" id="playHint" style="margin-top:14px"></div>
@@ -270,6 +297,7 @@
 
       function roll() {
         if (rolling) return;
+        abortAI();
         rolling = true;
         rollBtn.disabled = true;
         againBtn.disabled = true;
@@ -329,6 +357,7 @@
           rollState.textContent = '先投一次骰子，再选真心话或大冒险。';
           return;
         }
+        abortAI();
         mode = m;
         Array.prototype.forEach.call(modeSeg.children, function (b) {
           b.classList.toggle('active', b.getAttribute('data-mode') === m);
@@ -353,6 +382,192 @@
         if (!currentPool) return;
         renderList(pick5(currentPool));
       });
+
+      /* ============================================================
+         AI 出题（与塔罗 / 算卦页共用 tb-ds-key）
+         ============================================================ */
+      var aiSetup = $('#aiSetup');
+      var aiKey = $('#aiKey');
+      var aiModel = $('#aiModel');
+      var aiSave = $('#aiSave');
+      var aiClear = $('#aiClear');
+      var aiKeyState = $('#aiKeyState');
+      var aiGenBtn = $('#aiGenBtn');
+
+      var KEY_STORE = 'tb-ds-key';
+      var MODEL_STORE = 'tb-ds-model';
+      var aiAbort = null;
+      var aiLoading = false;
+
+      function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+      function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+      function getAIKey() { return lsGet(KEY_STORE); }
+      function getAIModel() { return lsGet(MODEL_STORE) || 'deepseek-flash'; }
+
+      function updateKeyState() {
+        var k = getAIKey();
+        if (k) {
+          aiKeyState.textContent = '已保存 Key（长度 ' + k.length + '），只存在本机浏览器。';
+          aiKeyState.className = 'hint ok-hint';
+          aiKey.value = '';
+          aiKey.placeholder = '已保存，输入新 Key 可替换';
+        } else {
+          aiKeyState.textContent = '还没有设置 Key，AI 出题未启用。';
+          aiKeyState.className = 'hint';
+          aiKey.placeholder = 'sk-...';
+        }
+      }
+
+      aiModel.value = getAIModel();
+
+      aiSave.addEventListener('click', function () {
+        var v = aiKey.value.trim();
+        if (!v) {
+          aiKeyState.textContent = '请先粘贴 DeepSeek API Key。';
+          aiKeyState.className = 'hint err-hint';
+          return;
+        }
+        lsSet(KEY_STORE, v);
+        lsSet(MODEL_STORE, aiModel.value);
+        aiSetup.open = false;
+        updateKeyState();
+      });
+
+      aiClear.addEventListener('click', function () {
+        lsDel(KEY_STORE);
+        lsDel(MODEL_STORE);
+        aiModel.value = 'deepseek-flash';
+        updateKeyState();
+      });
+
+      aiModel.addEventListener('change', function () {
+        if (getAIKey()) lsSet(MODEL_STORE, aiModel.value);
+      });
+
+      function abortAI() {
+        if (aiAbort) { aiAbort.abort(); aiAbort = null; }
+        if (aiLoading) {
+          aiLoading = false;
+          aiGenBtn.disabled = false;
+          aiGenBtn.textContent = 'AI 出题';
+        }
+      }
+
+      function parseItems(text) {
+        var t = String(text || '').trim()
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/, '')
+          .trim();
+        var arr = [];
+        try { arr = JSON.parse(t); } catch (e) {
+          var s = t.indexOf('[');
+          var e2 = t.lastIndexOf(']');
+          if (s >= 0 && e2 > s) {
+            try { arr = JSON.parse(t.slice(s, e2 + 1)); } catch (e3) {}
+          }
+        }
+        if (!Array.isArray(arr) || !arr.length) {
+          arr = t.split(/\n+/)
+            .map(function (s) { return s.replace(/^\s*(?:\d+[.、)]|[-*])\s*/, '').trim(); })
+            .filter(function (s) { return s.length > 4; });
+        }
+        return arr.map(function (s) { return String(s).trim(); }).filter(Boolean).slice(0, 5);
+      }
+
+      var AI_ERR = {
+        401: 'Key 无效或已过期，请重新填写。',
+        402: 'DeepSeek 账户余额不足。',
+        422: '请求参数有误，换一个模型再试。',
+        429: '请求太频繁，稍等一会儿再试。',
+        500: 'DeepSeek 服务暂时出错，稍后再试。',
+        503: 'DeepSeek 服务繁忙，稍后再试。'
+      };
+
+      function aiGenerate() {
+        if (!mode) return;
+        var key = getAIKey();
+        if (!key) {
+          aiSetup.open = true;
+          aiKeyState.textContent = '先填一个 DeepSeek Key，才能用 AI 出题。';
+          aiKeyState.className = 'hint err-hint';
+          aiKey.focus();
+          return;
+        }
+        if (aiLoading) return;
+
+        abortAI();
+        aiLoading = true;
+        aiGenBtn.disabled = true;
+        aiGenBtn.textContent = '生成中…';
+        var ctrl = new AbortController();
+        aiAbort = ctrl;
+
+        var isTruth = mode === 'truth';
+        var system = '你在为一群大学生朋友主持轻松的真心话大冒险聚会。请生成 5 条' +
+          (isTruth
+            ? '真心话问题。要求：贴近大学生日常（学习、室友、社交、手机、家人、感情），有话题性但不冒犯，不涉及性、违法、自伤或创伤性内容；每条不超过 40 个汉字。'
+            : '大冒险任务。要求：在室内、低成本、5–20 秒内能完成，不危险，不涉及与他人身体接触，不损坏物品，不涉及饮酒；适合大学生聚会；每条不超过 40 个汉字。') +
+          '只输出一个 JSON 字符串数组，共 5 个元素，不要编号、不要解释、不要 Markdown。';
+
+        var payload = {
+          model: getAIModel(),
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: '现在是「' + (isTruth ? '真心话' : '大冒险') + '」环节，请出题。' }
+          ],
+          max_tokens: 2500
+        };
+
+        playHint.textContent = 'AI 正在出 5 条' + (isTruth ? '真心话' : '大冒险') + '…';
+
+        fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + key
+          },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        }).then(function (res) {
+          if (!res.ok) {
+            return res.text().then(function (t) {
+              var detail = '';
+              try { detail = JSON.parse(t).error.message || ''; } catch (e) {}
+              if (res.status === 401) detail = '';
+              throw new Error(AI_ERR[res.status] || ('请求失败（' + res.status + '）' + (detail ? '：' + detail : '')));
+            });
+          }
+          return res.json();
+        }).then(function (data) {
+          if (ctrl.signal.aborted) return;
+          var content = data && data.choices && data.choices[0] && data.choices[0].message
+            ? data.choices[0].message.content : '';
+          var items = parseItems(content);
+          if (items.length < 5) {
+            throw new Error('模型返回的题目不完整，再点一次试试。');
+          }
+          renderList(items);
+          playHint.textContent = 'AI 出的 5 条' + (isTruth ? '真心话' : '大冒险') + '，换个口味再点「AI 出题」。';
+          aiLoading = false;
+          aiGenBtn.disabled = false;
+          aiGenBtn.textContent = 'AI 出题';
+          aiAbort = null;
+        }).catch(function (e) {
+          if (e.name === 'AbortError') return;
+          if (ctrl.signal.aborted) return;
+          var msg = e.message || '请求失败';
+          if (e instanceof TypeError) msg = '网络或跨域请求失败，检查网络后再试。';
+          playHint.textContent = 'AI 出题失败：' + msg;
+          aiLoading = false;
+          aiGenBtn.disabled = false;
+          aiGenBtn.textContent = 'AI 出题';
+          aiAbort = null;
+        });
+      }
+
+      aiGenBtn.addEventListener('click', aiGenerate);
+      updateKeyState();
 
       setDice(1);
     })();
