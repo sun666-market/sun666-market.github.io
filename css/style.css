@@ -749,3 +749,55 @@ img { max-width: 100%; display: block; }
   .tc-en { font-size: 9px; }
   .tarot-card figcaption { font-size: 12px; }
 }
+
+/* ============================================================
+   AI 解读（塔罗）
+   ============================================================ */
+.ai-setup { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border); }
+.ai-setup summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+.ai-setup summary::-webkit-details-marker { display: none; }
+.ai-setup summary::before {
+  content: '▸';
+  display: inline-block;
+  transition: transform .18s ease;
+  color: var(--accent);
+}
+.ai-setup[open] summary::before { transform: rotate(90deg); }
+.ai-setup summary:hover { color: var(--text); }
+.ai-setup .field { margin-top: 14px; }
+.ai-setup .field + .field { margin-top: 12px; }
+.ai-setup .qr-actions { margin-top: 14px; }
+.ai-setup .hint { font-size: 12.5px; line-height: 1.65; }
+.hint.ok-hint { color: var(--ok); }
+.hint.err-hint { color: var(--danger); }
+
+.ai-reading {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+.ai-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ai-head strong { font-size: 15px; }
+.ai-status { font-size: 12px; color: var(--muted); }
+.ai-head .btn { margin-left: auto; padding: 5px 12px; font-size: 12px; }
+.ai-text {
+  margin-top: 10px;
+  font-size: 14.5px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  color: var(--text);
+  min-height: 24px;
+}
+.ai-text:empty::before { content: '正在思考…'; color: var(--muted); }
