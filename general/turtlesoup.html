@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>海龟汤 · 小工具箱</title>
+  <meta name="description" content="海龟汤：读汤面，轮流问是 / 不是 / 无关的问题，卡住了看提示，最后揭晓汤底。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>海龟汤</h1>
+        <p>一个人念汤面，其他人只能问「是 / 不是 / 无关」的问题，把背后的故事拼出来。卡住了就看提示，最后揭晓汤底。</p>
+      </div>
+
+      <div class="panel soup-panel">
+        <div class="soup-meta">
+          <span class="soup-no" id="soupNo">第 1 碗</span>
+          <span class="soup-level" id="soupLevel">经典</span>
+        </div>
+
+        <h2 class="soup-title" id="soupTitle">汤面</h2>
+        <div class="soup-scene" id="soupScene">正在上汤…</div>
+
+        <p class="soup-rule">出题人只能回答：<b>是</b> / <b>不是</b> / <b>无关</b>。不要追问，也不要直接说答案。</p>
+
+        <ol class="soup-hints" id="soupHints"></ol>
+
+        <div class="soup-answer" id="soupAnswer" hidden>
+          <h3>汤底</h3>
+          <p id="soupAnswerText"></p>
+        </div>
+
+        <div class="soup-actions">
+          <button class="btn" id="hintBtn" type="button">给点提示</button>
+          <button class="btn btn-primary" id="revealBtn" type="button">揭晓汤底</button>
+          <button class="btn btn-sm soup-next" id="nextBtn" type="button">换一碗</button>
+        </div>
+      </div>
+
+      <details class="ai-setup" style="margin-top:22px">
+        <summary>怎么玩</summary>
+        <div class="hint" style="margin-top:10px;line-height:1.9">
+          选一个人当出题人，只有他 / 她能看到汤底（点开之前先让别人回避一下）。
+          其他人轮流提问，问题必须是能用「是 / 不是 / 无关」回答的封闭问题；出题人照实回答，不能编。
+          实在卡住了点「给点提示」，一条一条放；想结束这一碗就点「揭晓汤底」。
+          题目一共 10 碗，抽完会重新洗牌。
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地游戏 · 数据不出浏览器</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+
+      /* 每碗：title 标题，level 难度，scene 汤面，hints 提示，answer 汤底 */
+      var SOUPS = [
+        {
+          title: '海龟汤',
+          level: '经典',
+          scene: '一个男人在海上遇难后获救。几天后，他走进一家餐厅，点了一碗海龟汤。他只喝了一口，就放下勺子，结账回家自杀了。为什么？',
+          hints: [
+            '他以前喝过一次「海龟汤」，但那一次并不是真正的海龟汤。',
+            '那次经历和一场海上事故有关。',
+            '他能活下来，是因为吃了同伴的肉。'
+          ],
+          answer: '他和同伴在海上遇难，同伴死后，他靠吃同伴的肉活了下来。同伴生前骗他说那是海龟肉。获救后他喝到真正的海龟汤，发现味道完全不同，明白了自己吃的是什么，无法承受，选择了自杀。'
+        },
+        {
+          title: '半根火柴',
+          level: '经典',
+          scene: '一个男人赤身裸体地死在沙漠正中央，手里紧紧攥着半根没有点燃的火柴，周围没有任何脚印。他是怎么死的？',
+          hints: [
+            '他不是一个人来到沙漠的。',
+            '他们当时在天上。',
+            '热气球超重，必须有人下去；火柴是用来抽签的。'
+          ],
+          answer: '他和同伴乘热气球穿越沙漠，气球超重不断下坠。他们扔掉了行李和衣服，仍然不够，最后用火柴抽签，抽到半根火柴的人必须跳下去。他抽中了，于是从热气球上跳下，摔死在沙漠中央。'
+        },
+        {
+          title: '葬礼上的陌生人',
+          level: '烧脑',
+          scene: '一个女孩在母亲的葬礼上遇到一个陌生男人，两人聊了几句。葬礼结束后没几天，女孩杀死了自己的姐姐。为什么？',
+          hints: [
+            '她不是为了报仇，也不恨姐姐。',
+            '她还想再见到那个男人。',
+            '她认为那个男人还会出现在葬礼上。'
+          ],
+          answer: '女孩对那个陌生男人一见钟情，却不知道他的联系方式。她认为他既然会出现在母亲的葬礼上，就也会出现在下一场葬礼上，于是杀死了姐姐，希望能在姐姐的葬礼上再次见到他。'
+        },
+        {
+          title: '手术室里的医生',
+          level: '入门',
+          scene: '一对父子遭遇车祸，父亲当场死亡，男孩被紧急送进手术室。外科医生看了一眼男孩，说：「我不能给他做手术，他是我的儿子。」为什么？',
+          hints: [
+            '医生没有说谎，也不是养父。',
+            '医生和男孩有血缘关系。',
+            '医生是男孩的母亲。'
+          ],
+          answer: '外科医生是男孩的母亲。'
+        },
+        {
+          title: '空掉的后座',
+          level: '入门',
+          scene: '深夜，出租车司机在路边接了一位白衣女子。开出一段路后，他从后视镜里一看，后座竟然空了。他吓得急刹车。后来警察告诉他：那位女子从头到尾都没有下过车。这是怎么回事？',
+          hints: [
+            '她没有消失，也没有跳车。',
+            '她只是暂时离开了后视镜能看到的范围。',
+            '她在弯腰捡掉在座位下面的东西。'
+          ],
+          answer: '女子上车后，手机掉到了座位下面，她弯腰趴下去捡，整个人被前排座椅挡住，后视镜里看起来后座就空了。司机急刹车后，她才重新坐起来。所以她一直没有下车。'
+        },
+        {
+          title: '融化的凶器',
+          level: '进阶',
+          scene: '一个男人死在反锁的酒店房间里，身上没有伤口，地上只有一滩水。警察排除自杀，凶手是怎么杀他的？',
+          hints: [
+            '凶器已经不在现场了，因为它化了。',
+            '现场的水迹和凶器有关。',
+            '凶器是用冰做的。'
+          ],
+          answer: '凶手用冰做成尖锐的冰锥，刺死了他。冰融化后就只剩下一滩水，凶手离开后从外面反锁了门，所以现场找不到凶器。'
+        },
+        {
+          title: '水草',
+          level: '烧脑',
+          scene: '一对情侣去潜水，女孩失踪了。男孩说，他在水下被水草缠住，拼命挣脱后才浮上来，没来得及救她。几天后，男孩在餐厅吃到海带，突然脸色惨白，冲出去自首了。为什么？',
+          hints: [
+            '他当时抓住的「水草」，并不是水草。',
+            '那东西和女孩有关。',
+            '女孩当时还活着。'
+          ],
+          answer: '男孩在水下抓住的「水草」其实是女孩的长发。女孩当时还没有死，就在他下方；他为了自己逃命，扯断并松开了她的头发，独自浮了上去。吃到海带时他才意识到真相，于是去自首。'
+        },
+        {
+          title: '盲人的灯',
+          level: '入门',
+          scene: '一个盲人每天晚上出门，手里都提着一盏亮着的灯。他看不见，为什么还要提灯？',
+          hints: [
+            '这盏灯不是给他自己照路的。',
+            '和路上的其他人有关。',
+            '为了让别人看见他，不撞到他。'
+          ],
+          answer: '灯是给路上其他人看的。别人远远看到灯，就知道有人走过来，不会撞到他。'
+        },
+        {
+          title: '讣告',
+          level: '进阶',
+          scene: '一个男人每天早上都买同一份报纸，但从不看新闻，只翻到讣告版。某天，他看到一则讣告后，满意地笑了。为什么？',
+          hints: [
+            '那则讣告和他本人有关。',
+            '讣告上的人其实没有死。',
+            '他伪造了自己的死亡。'
+          ],
+          answer: '男人伪造了自己的死亡，想借此骗取保险金、摆脱债务。他躲在暗处，每天买报纸确认自己的讣告有没有登出来。看到讣告后，他知道计划成功了，所以笑了。'
+        },
+        {
+          title: '一杯水',
+          level: '入门',
+          scene: '一个男人走进酒吧，对酒保说：「给我一杯水。」酒保却突然掏出一把枪指着他。男人愣了一下，说了声「谢谢」，转身就走了。为什么？',
+          hints: [
+            '酒保不是想抢劫，也不是认错人。',
+            '男人确实需要那杯水。',
+            '男人在打嗝，被吓一下就好了。'
+          ],
+          answer: '男人打嗝打个不停，想喝水压一压。酒保看出他在打嗝，故意拔枪吓他。男人被这么一吓，打嗝立刻停了，所以他说了声谢谢就走了。'
+        }
+      ];
+
+      var $no = $('#soupNo');
+      var $level = $('#soupLevel');
+      var $title = $('#soupTitle');
+      var $scene = $('#soupScene');
+      var $hints = $('#soupHints');
+      var $answer = $('#soupAnswer');
+      var $answerText = $('#soupAnswerText');
+      var $hintBtn = $('#hintBtn');
+      var $revealBtn = $('#revealBtn');
+      var $next = $('#nextBtn');
+
+      var deck = [];
+      var last = null;
+      var bowl = 0;
+      var current = null;
+      var hintIndex = 0;
+      var revealed = false;
+      var armed = false;
+
+      function shuffle(arr) {
+        for (var i = arr.length - 1; i > 0; i--) {
+          var j = randomInt(0, i);
+          var t = arr[i];
+          arr[i] = arr[j];
+          arr[j] = t;
+        }
+        return arr;
+      }
+
+      function randomInt(min, max) {
+        var range = max - min + 1;
+        if (window.crypto && window.crypto.getRandomValues) {
+          var buf = new Uint32Array(1);
+          var limit = Math.floor(4294967296 / range) * range;
+          do { window.crypto.getRandomValues(buf); } while (buf[0] >= limit);
+          return min + (buf[0] % range);
+        }
+        return min + Math.floor(Math.random() * range);
+      }
+
+      function draw() {
+        if (!deck.length) deck = shuffle(SOUPS.slice());
+        var s = deck.pop();
+        if (s === last && deck.length) {
+          var tmp = deck.pop();
+          deck.push(s);
+          s = tmp;
+        }
+        last = s;
+        return s;
+      }
+
+      function resetButtons() {
+        hintIndex = 0;
+        revealed = false;
+        armed = false;
+        $hints.innerHTML = '';
+        $answer.hidden = true;
+        $answerText.textContent = '';
+        $hintBtn.hidden = false;
+        $hintBtn.disabled = false;
+        $hintBtn.textContent = '给点提示';
+        $revealBtn.hidden = false;
+        $revealBtn.disabled = false;
+        $revealBtn.textContent = '揭晓汤底';
+        $revealBtn.classList.remove('armed');
+        $next.className = 'btn btn-sm soup-next';
+        $next.textContent = '换一碗';
+        $next.hidden = false;
+      }
+
+      function render() {
+        current = draw();
+        bowl += 1;
+        $no.textContent = '第 ' + bowl + ' 碗';
+        $level.textContent = current.level;
+        $title.textContent = current.title;
+        $scene.textContent = current.scene;
+        resetButtons();
+      }
+
+      function giveHint() {
+        if (revealed || hintIndex >= current.hints.length) return;
+        armed = false;
+        $revealBtn.textContent = '揭晓汤底';
+        $revealBtn.classList.remove('armed');
+
+        var li = document.createElement('li');
+        li.textContent = current.hints[hintIndex];
+        $hints.appendChild(li);
+        hintIndex += 1;
+
+        var left = current.hints.length - hintIndex;
+        if (left > 0) {
+          $hintBtn.textContent = '再给一个提示（还剩 ' + left + ' 个）';
+        } else {
+          $hintBtn.textContent = '提示已经给完啦';
+          $hintBtn.disabled = true;
+        }
+      }
+
+      function reveal() {
+        if (revealed) return;
+        if (!armed) {
+          armed = true;
+          $revealBtn.textContent = '再点一次，确认看汤底';
+          $revealBtn.classList.add('armed');
+          return;
+        }
+        revealed = true;
+        armed = false;
+        $answerText.textContent = current.answer;
+        $answer.hidden = false;
+        $hintBtn.hidden = true;
+        $revealBtn.hidden = true;
+        $next.className = 'btn btn-primary soup-next';
+        $next.textContent = '下一碗 →';
+      }
+
+      function nextBowl() {
+        render();
+        $scene.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      $hintBtn.addEventListener('click', giveHint);
+      $revealBtn.addEventListener('click', reveal);
+      $next.addEventListener('click', nextBowl);
+
+      render();
+    })();
+  </script>
+</body>
+</html>
