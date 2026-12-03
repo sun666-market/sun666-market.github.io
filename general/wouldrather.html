@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>二选一 · 小工具箱</title>
+  <meta name="description" content="二选一：轮流出题，每题必须选一个，不能逃避。适合两个人边聊边玩。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>二选一</h1>
+        <p>两个人轮流出题：一人念题，另一人必须二选一，不能逃避。轻松，但很容易聊出点真东西。</p>
+      </div>
+
+      <div class="panel wr-panel">
+        <div class="wr-meta">
+          <span class="wr-round" id="round">第 1 题</span>
+          <span class="wr-turn" id="turn"><i></i>玩家 A 回答</span>
+        </div>
+
+        <p class="wr-lead">只能选一个，不许逃</p>
+        <h2 class="wr-question" id="question">正在出题…</h2>
+
+        <div class="wr-options" id="options">
+          <button class="wr-option" type="button" data-choice="a">
+            <span class="wr-letter">A</span>
+            <span class="wr-text" id="optA">—</span>
+          </button>
+          <span class="wr-vs" aria-hidden="true">VS</span>
+          <button class="wr-option" type="button" data-choice="b">
+            <span class="wr-letter">B</span>
+            <span class="wr-text" id="optB">—</span>
+          </button>
+        </div>
+
+        <div class="wr-result" id="result" hidden>
+          <p class="wr-picked" id="picked"></p>
+          <p class="wr-follow" id="follow"></p>
+        </div>
+
+        <div class="wr-actions">
+          <button class="btn btn-primary" id="nextBtn" type="button" hidden>下一题，换人 →</button>
+        </div>
+      </div>
+
+      <p class="hint wr-footnote">答完一题才会换人；点「下一题」后，由另一位玩家来答。</p>
+
+      <details class="ai-setup" style="margin-top:22px">
+        <summary>怎么玩</summary>
+        <div class="hint" style="margin-top:10px;line-height:1.9">
+          两个人面对面：当前答题人看选项，另一位念题并盯着他 / 她，必须选 A 或 B，不能弃权。
+          选完后页面会给一个追问，顺着聊两句再换下一位。题目不重复，一直抽到牌堆用完再洗牌。
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地游戏 · 数据不出浏览器</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+
+      /* 题目：q 题干，a / b 两个选项，必须二选一 */
+      var QUESTIONS = [
+        { q: '如果一辈子只能吃一种食物，你选？', a: '火锅', b: '烤肉' },
+        { q: '一辈子只能选一种口味，你选？', a: '只能吃甜', b: '只能吃辣' },
+        { q: '每天多出来两小时，你希望是？', a: '多睡两小时', b: '多两小时自由时间' },
+        { q: '二选一，你更想要哪种人生？', a: '很有钱但没时间', b: '有时间但没钱' },
+        { q: '只给你一种超能力，你选？', a: '隐身', b: '瞬间移动' },
+        { q: '只能拥有一种能力，你选？', a: '读心术', b: '预知未来' },
+        { q: '只能穿越一次，你选？', a: '回到过去', b: '去往未来' },
+        { q: '作息必须固定一辈子，你选？', a: '永远早起', b: '永远熬夜' },
+        { q: '宿舍只能坏一样，你选？', a: '永远没网', b: '永远没热水' },
+        { q: '学生时代只能免掉一样，你选？', a: '永远不用写作业', b: '永远不用考试' },
+        { q: '记录生活只能选一种方式，你选？', a: '只能拍照', b: '只能写文字' },
+        { q: '一辈子只能戒掉一样，你选？', a: '不能拍照', b: '不能发朋友圈' },
+        { q: '感情里二选一，你选？', a: '和喜欢的人异地', b: '和合适的人同城' },
+        { q: '你更想拥有哪一种？', a: '被所有人喜欢', b: '被一个人深爱' },
+        { q: '只能养一种，你选？', a: '猫', b: '狗' },
+        { q: '极端天气二选一，你选？', a: '冬天没暖气', b: '夏天没空调' },
+        { q: '接下来一年只能这样吃，你选？', a: '只能吃食堂', b: '只能点外卖' },
+        { q: '旅行只能带一样，你选？', a: '相机', b: '手机' },
+        { q: '二选一，你更想要？', a: '记忆超群', b: '永远快乐' },
+        { q: '衣柜只能留一种色系，你选？', a: '黑白灰', b: '明亮彩色' },
+        { q: '大学四年只能选一样，你选？', a: '谈一场恋爱', b: '拿四年奖学金' },
+        { q: '身体二选一，你选？', a: '永远长不胖', b: '永远不生病' },
+        { q: '聊天只能选一种方式，你选？', a: '只发文字', b: '只发语音' },
+        { q: '世界只剩一个季节，你选？', a: '只有夏天', b: '只有冬天' },
+        { q: '哪种更难受？', a: '被误解', b: '被忽略' },
+        { q: '挑战一天，你选？', a: '一整天不说话', b: '一整天不看手机' },
+        { q: '工作二选一，你选？', a: '月薪五千但很闲', b: '月薪两万但很忙' },
+        { q: '看剧规则二选一，你选？', a: '永远不能开倍速', b: '永远必须开倍速' },
+        { q: '只能用一种方式输出，你选？', a: '手写', b: '键盘' },
+        { q: '记忆二选一，你选？', a: '拥有超强记忆', b: '能删除任意记忆' },
+        { q: '居住二选一，你选？', a: '和好朋友合租', b: '一个人住' },
+        { q: '你更希望别人怎么看你？', a: '第一印象满分', b: '越相处越上头' },
+        { q: '超能力二选一，你选？', a: '会飞', b: '水下不用呼吸' },
+        { q: '一辈子只能留一样，你选？', a: '只能听一首歌', b: '只能看一部电影' },
+        { q: '伴侣二选一，你选？', a: '颜值普通但有趣', b: '颜值很高但无聊' },
+        { q: '吃饭二选一，你选？', a: '每顿都有人陪', b: '每顿都吃最好的' },
+        { q: '社交二选一，你选？', a: '只和熟人玩', b: '不断认识新朋友' },
+        { q: '手机二选一，你选？', a: '永远满电', b: '永远有信号' },
+        { q: '金钱二选一，你选？', a: '能存下钱但花不出去', b: '能随便花但存不下钱' }
+      ];
+
+      var FOLLOWUPS = [
+        '说说理由，一句话就行。',
+        '如果对方选了另一个，你会怎么劝？',
+        '如果十年后的你再来选，答案会变吗？',
+        '这个选择暴露了你最在意什么？',
+        '只能再补充一个条件，你会加什么？',
+        '选都选了，现在有一点点后悔吗？',
+        '了解你的人，会猜到你选这个吗？',
+        '如果必须为这个选择付出一点代价，你愿意付什么？'
+      ];
+
+      var $round = $('#round');
+      var $turn = $('#turn');
+      var $question = $('#question');
+      var $optA = $('#optA');
+      var $optB = $('#optB');
+      var $options = $('#options');
+      var $result = $('#result');
+      var $picked = $('#picked');
+      var $follow = $('#follow');
+      var $next = $('#nextBtn');
+
+      var deck = [];
+      var last = null;
+      var round = 0;
+      var turnIndex = 0;      // 0 = 玩家 A，1 = 玩家 B
+      var answered = false;
+      var current = null;
+
+      function shuffle(arr) {
+        for (var i = arr.length - 1; i > 0; i--) {
+          var j = randomInt(0, i);
+          var t = arr[i];
+          arr[i] = arr[j];
+          arr[j] = t;
+        }
+        return arr;
+      }
+
+      function randomInt(min, max) {
+        var range = max - min + 1;
+        if (window.crypto && window.crypto.getRandomValues) {
+          var buf = new Uint32Array(1);
+          var limit = Math.floor(4294967296 / range) * range;
+          do { window.crypto.getRandomValues(buf); } while (buf[0] >= limit);
+          return min + (buf[0] % range);
+        }
+        return min + Math.floor(Math.random() * range);
+      }
+
+      function draw() {
+        if (!deck.length) deck = shuffle(QUESTIONS.slice());
+        var q = deck.pop();
+        // 避免和上一题撞题
+        if (q === last && deck.length) {
+          var tmp = deck.pop();
+          deck.push(q);
+          q = tmp;
+        }
+        last = q;
+        return q;
+      }
+
+      function renderQuestion() {
+        current = draw();
+        answered = false;
+        round += 1;
+        $round.textContent = '第 ' + round + ' 题';
+        $turn.innerHTML = '<i></i>玩家 ' + (turnIndex === 0 ? 'A' : 'B') + ' 回答';
+        $question.textContent = current.q;
+        $optA.textContent = current.a;
+        $optB.textContent = current.b;
+        Array.prototype.forEach.call($options.querySelectorAll('.wr-option'), function (btn) {
+          btn.disabled = false;
+          btn.classList.remove('chosen', 'dimmed');
+        });
+        $result.hidden = true;
+        $next.hidden = true;
+      }
+
+      function choose(choice, btn) {
+        if (answered || !current) return;
+        answered = true;
+        var chosenText = choice === 'a' ? current.a : current.b;
+        var player = '玩家 ' + (turnIndex === 0 ? 'A' : 'B');
+
+        Array.prototype.forEach.call($options.querySelectorAll('.wr-option'), function (b) {
+          b.disabled = true;
+          if (b === btn) b.classList.add('chosen');
+          else b.classList.add('dimmed');
+        });
+
+        $picked.innerHTML = player + ' 选了 <strong>「' + chosenText + '」</strong>，不能反悔。';
+        $follow.textContent = FOLLOWUPS[randomInt(0, FOLLOWUPS.length - 1)];
+        $result.hidden = false;
+        $next.hidden = false;
+        $next.textContent = turnIndex === 0 ? '下一题，换玩家 B →' : '下一题，换玩家 A →';
+      }
+
+      $options.addEventListener('click', function (e) {
+        var btn = e.target.closest('.wr-option');
+        if (!btn) return;
+        choose(btn.getAttribute('data-choice'), btn);
+      });
+
+      $next.addEventListener('click', function () {
+        turnIndex = 1 - turnIndex;
+        renderQuestion();
+      });
+
+      renderQuestion();
+    })();
+  </script>
+</body>
+</html>

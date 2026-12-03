@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>猜数字 · 小工具箱</title>
+  <meta name="description" content="1 到 100 猜数字：每次猜一个数，提示大了还是小了，看你能几次猜中。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>猜数字</h1>
+        <p>我心里藏了一个 1 到 100 的整数。你猜一个，我告诉你大了还是小了，看几次能猜中。</p>
+      </div>
+
+      <div class="panel guess-panel">
+        <div class="guess-top">
+          <div class="secret-badge" id="secretBadge">
+            <span id="secretText">?</span>
+            <small>1 – 100</small>
+          </div>
+          <div class="guess-stats">
+            <div>
+              <span id="attempts">0</span>
+              <small>已猜次数</small>
+            </div>
+            <div>
+              <span id="rangeText">1 – 100</span>
+              <small>剩余范围</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="row guess-form">
+          <div class="field" style="margin-bottom:0">
+            <label for="guessInput">你的猜测</label>
+            <input class="input mono" id="guessInput" type="number" min="1" max="100" step="1"
+                   inputmode="numeric" autocomplete="off" placeholder="输入 1 – 100">
+          </div>
+          <button class="btn btn-primary" id="guessBtn" type="button">提交猜测</button>
+        </div>
+
+        <div class="guess-feedback" id="feedback" aria-live="polite">
+          想好了就猜吧，第一手随便来。
+        </div>
+
+        <div class="guess-history" id="history"></div>
+
+        <div class="guess-actions">
+          <button class="btn btn-sm" id="newGame" type="button">重新开始</button>
+          <span class="hint" id="tip">按回车也能提交</span>
+        </div>
+      </div>
+
+      <details class="ai-setup" style="margin-top:22px">
+        <summary>玩法说明</summary>
+        <div class="hint" style="margin-top:10px;line-height:1.9">
+          每次提交后，页面会提示「大了」或「小了」，并自动收窄剩余范围。
+          只用正确的整数才计入次数，答对后输入框会锁定，点「重新开始」再来一局。
+          理论上 7 次以内一定能猜中，试试能不能更少。
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地游戏 · 数据不出浏览器</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+
+      var LOW = 1;
+      var HIGH = 100;
+
+      var input = $('#guessInput');
+      var submitBtn = $('#guessBtn');
+      var feedback = $('#feedback');
+      var history = $('#history');
+      var attemptsEl = $('#attempts');
+      var rangeEl = $('#rangeText');
+      var secretText = $('#secretText');
+      var secretBadge = $('#secretBadge');
+      var newGameBtn = $('#newGame');
+      var tip = $('#tip');
+
+      var secret = 0;
+      var lo = LOW;
+      var hi = HIGH;
+      var attempts = 0;
+      var guesses = [];
+      var over = false;
+
+      function randInt(min, max) {
+        var range = max - min + 1;
+        if (window.crypto && window.crypto.getRandomValues) {
+          var buf = new Uint32Array(1);
+          var limit = Math.floor(4294967296 / range) * range;
+          do { window.crypto.getRandomValues(buf); } while (buf[0] >= limit);
+          return min + (buf[0] % range);
+        }
+        return min + Math.floor(Math.random() * range);
+      }
+
+      function setFeedback(text, state) {
+        feedback.className = 'guess-feedback' + (state ? ' ' + state : '');
+        feedback.textContent = text;
+      }
+
+      function updateRange() {
+        rangeEl.textContent = lo + ' – ' + hi;
+      }
+
+      function addChip(n, mark, state) {
+        var chip = document.createElement('span');
+        chip.className = 'guess-chip' + (state ? ' ' + state : '');
+        chip.innerHTML = '<b>' + n + '</b><i>' + mark + '</i>';
+        history.appendChild(chip);
+      }
+
+      function reset() {
+        secret = randInt(LOW, HIGH);
+        lo = LOW;
+        hi = HIGH;
+        attempts = 0;
+        guesses = [];
+        over = false;
+        attemptsEl.textContent = '0';
+        updateRange();
+        history.innerHTML = '';
+        secretText.textContent = '?';
+        secretBadge.classList.remove('win');
+        input.value = '';
+        input.disabled = false;
+        input.classList.remove('invalid');
+        submitBtn.disabled = false;
+        tip.textContent = '按回车也能提交';
+        setFeedback('想好了就猜吧，第一手随便来。', '');
+        input.focus();
+      }
+
+      function submit() {
+        if (over) return;
+        var raw = input.value.trim();
+        input.classList.remove('invalid');
+
+        if (!raw) {
+          setFeedback('先输入一个数再提交。', 'warn');
+          return;
+        }
+        var n = Number(raw);
+        if (!isFinite(n) || Math.floor(n) !== n || n < LOW || n > HIGH) {
+          input.classList.add('invalid');
+          setFeedback('只能猜 ' + LOW + ' 到 ' + HIGH + ' 之间的整数。', 'warn');
+          return;
+        }
+        if (guesses.indexOf(n) !== -1) {
+          input.classList.add('invalid');
+          setFeedback(n + ' 已经猜过啦，换一个。', 'warn');
+          return;
+        }
+        if (n < lo || n > hi) {
+          input.classList.add('invalid');
+          setFeedback('这个数已经被排除了，现在的范围是 ' + lo + ' – ' + hi + '。', 'warn');
+          return;
+        }
+
+        attempts += 1;
+        attemptsEl.textContent = String(attempts);
+        guesses.push(n);
+        input.value = '';
+
+        if (n === secret) {
+          over = true;
+          secretText.textContent = String(secret);
+          secretBadge.classList.add('win');
+          addChip(n, '✓', 'win');
+          input.disabled = true;
+          submitBtn.disabled = true;
+          tip.textContent = '点「重新开始」再来一局';
+          setFeedback(winMessage(), 'win');
+          return;
+        }
+
+        if (n > secret) {
+          hi = n - 1;
+          addChip(n, '↓', 'high');
+          setFeedback('大了，往小一点猜。', 'high');
+        } else {
+          lo = n + 1;
+          addChip(n, '↑', 'low');
+          setFeedback('小了，往大一点猜。', 'low');
+        }
+        updateRange();
+        input.focus();
+      }
+
+      function winMessage() {
+        var text = '猜中了！答案就是 ' + secret + '，你用了 ' + attempts + ' 次。';
+        if (attempts <= 3) text += ' 这是运气还是读心术？';
+        else if (attempts <= 7) text += ' 不错，已经达到二分法的水平了。';
+        else if (attempts <= 10) text += ' 稳稳当当，再练练还能更快。';
+        else text += ' 慢慢来，下一局会更好。';
+        return text;
+      }
+
+      submitBtn.addEventListener('click', submit);
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submit();
+        }
+      });
+      input.addEventListener('input', function () {
+        input.classList.remove('invalid');
+      });
+      newGameBtn.addEventListener('click', reset);
+
+      reset();
+    })();
+  </script>
+</body>
+</html>
