@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>塔罗抽牌 · 小工具箱</title>
+  <meta name="description" content="在线塔罗抽牌：78 张韦特体系塔罗牌，支持单张指引与过去/现在/未来三张牌阵，含正位逆位解读。纯本地随机，仅供娱乐。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>塔罗抽牌</h1>
+        <p>78 张韦特体系塔罗，正位逆位随机。心里先想清楚问题，再抽牌。</p>
+      </div>
+
+      <div class="tool-layout">
+        <div class="panel">
+          <div class="field">
+            <label for="question">你想问的事（可以不填）</label>
+            <input class="input" id="question" type="text" maxlength="60" autocomplete="off"
+                   placeholder="比如：这周的复习节奏怎么安排？">
+          </div>
+
+          <div class="field">
+            <label>牌阵</label>
+            <div class="seg" id="spreadSeg">
+              <button type="button" class="active" data-spread="1">单张 · 此刻指引</button>
+              <button type="button" data-spread="3">三张 · 过去 现在 未来</button>
+            </div>
+          </div>
+
+          <div class="qr-actions">
+            <button class="btn btn-primary" id="drawBtn" type="button">抽牌</button>
+            <button class="btn" id="clearBtn" type="button">收起</button>
+          </div>
+
+          <div class="hint" style="margin-top:14px">
+            牌是随机抽的，解读也只是一种自我对话的参考，别把它当成决定。
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>怎么用</h2>
+          <div class="result-list">
+            <div class="result-row">
+              <span class="label">单张</span>
+              <span class="result-value" style="font-weight:400">适合「此刻我需要注意什么」这类小问题。</span>
+            </div>
+            <div class="result-row">
+              <span class="label">三张</span>
+              <span class="result-value" style="font-weight:400">按「过去 / 现在 / 未来」看一件事的走向。</span>
+            </div>
+            <div class="result-row">
+              <span class="label">逆位</span>
+              <span class="result-value" style="font-weight:400">不是坏牌，更多是提醒某个方向用力过猛或还没准备好。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="resultPanel" hidden>
+        <h2 id="resultTitle">解读</h2>
+        <div class="tarot-board" id="board"></div>
+        <div class="result-list" id="reading" style="margin-top:18px"></div>
+        <div class="hint" id="summary" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地随机 · 仅供娱乐</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+
+      /* ============================================================
+         牌库：0–21 大阿卡纳，权杖 / 圣杯 / 宝剑 / 星币 各 14 张
+         ============================================================ */
+      var MAJOR = [
+        ['0', '愚者', 'The Fool', '新的开始、自由、敢于出发', '鲁莽、逃避、准备不足'],
+        ['I', '魔术师', 'The Magician', '行动力、资源在手、创造', '眼高手低、自信不足'],
+        ['II', '女祭司', 'The High Priestess', '直觉、内省、未说出口的事', '忽略直觉、信息不明'],
+        ['III', '皇后', 'The Empress', '滋养、丰盛、创造力', '过度付出、依赖'],
+        ['IV', '皇帝', 'The Emperor', '秩序、掌控、责任感', '固执、被权威压着'],
+        ['V', '教皇', 'The Hierophant', '传统、指引、系统学习', '质疑规则、不循常规'],
+        ['VI', '恋人', 'The Lovers', '选择、关系、价值观契合', '犹豫、两难'],
+        ['VII', '战车', 'The Chariot', '推进、意志、拿下目标', '失控、方向偏了'],
+        ['VIII', '力量', 'Strength', '耐心、温柔的坚持', '自我怀疑、急躁'],
+        ['IX', '隐士', 'The Hermit', '独处、反思、找答案', '孤立、逃避人群'],
+        ['X', '命运之轮', 'Wheel of Fortune', '转机、周期、运气在动', '停滞、时机未到'],
+        ['XI', '正义', 'Justice', '公平、因果、理性判断', '偏见、逃避责任'],
+        ['XII', '倒吊人', 'The Hanged Man', '暂停、换视角、等待', '白等、拖延'],
+        ['XIII', '死神', 'Death', '结束与重生、断舍离', '抗拒改变、拖泥带水'],
+        ['XIV', '节制', 'Temperance', '平衡、协调、慢慢来', '失衡、急于求成'],
+        ['XV', '恶魔', 'The Devil', '欲望、束缚、上瘾', '挣脱、开始觉察'],
+        ['XVI', '塔', 'The Tower', '突变、打破舒适区', '余震、侥幸心理'],
+        ['XVII', '星星', 'The Star', '希望、疗愈、灵感', '失望、信心不足'],
+        ['XVIII', '月亮', 'The Moon', '迷惘、不安、潜意识的信号', '拨云见日、真相浮现'],
+        ['XIX', '太阳', 'The Sun', '顺利、活力、被看见', '短暂阴影、过度乐观'],
+        ['XX', '审判', 'Judgement', '觉醒、复盘、重新出发', '自我怀疑、逃避审视'],
+        ['XXI', '世界', 'The World', '完成、圆满、进入新阶段', '收尾拖延、就差一步']
+      ];
+
+      var RANKS = ['王牌', '二', '三', '四', '五', '六', '七', '八', '九', '十', '侍从', '骑士', '王后', '国王'];
+
+      var SUITS = [
+        {
+          key: 'wands', name: '权杖', glyph: '🔥',
+          cards: [
+            ['火种、新点子、行动的开端', '动力不足、计划落空'],
+            ['眺望远方、做规划', '安于现状、视野受限'],
+            ['拓展、等待回报', '进展受阻'],
+            ['稳定、小庆祝', '团队摩擦'],
+            ['竞争、小冲突', '内耗'],
+            ['被认可、小胜利', '缺乏自信'],
+            ['守住立场、抗压', '疲于应付'],
+            ['快速进展、消息', '延误、停滞'],
+            ['坚持到最后一程', '精疲力尽'],
+            ['责任过重、咬牙扛', '该放下的没放下'],
+            ['好奇、新消息', '三分钟热度'],
+            ['热情行动、出发', '冲动冒进'],
+            ['自信、有感染力', '情绪化'],
+            ['领导力、远见', '专断、听不进话']
+          ]
+        },
+        {
+          key: 'cups', name: '圣杯', glyph: '💧',
+          cards: [
+            ['新的感情、情感流动', '情感堵塞'],
+            ['互相吸引、合作', '关系不对等'],
+            ['友谊、庆祝', '社交疲惫'],
+            ['机会递到面前', '重新接受'],
+            ['失落、遗憾', '走出阴影'],
+            ['怀旧、旧识重逢', '困在过去'],
+            ['选择太多、幻想', '该看清现实了'],
+            ['主动离开、寻找更多', '舍不得'],
+            ['满足、心愿达成', '短暂的满足感'],
+            ['圆满、家庭幸福', '关系出现裂缝'],
+            ['情感消息、直觉', '幼稚、情绪化'],
+            ['浪漫追求、邀请', '空头承诺'],
+            ['共情、温柔', '情绪被压垮'],
+            ['情绪稳定、成熟的爱', '控制欲']
+          ]
+        },
+        {
+          key: 'swords', name: '宝剑', glyph: '⚔️',
+          cards: [
+            ['清晰、真相、新想法', '混乱、词不达意'],
+            ['两难、暂时僵持', '必须做选择'],
+            ['心碎、伤痛', '疗愈开始'],
+            ['休息、恢复', '停不下来'],
+            ['争执、赢了面子输关系', '和解的机会'],
+            ['过渡、离开困境', '拖泥带水'],
+            ['策略、隐藏', '真相暴露'],
+            ['自我设限、被困住', '松绑'],
+            ['焦虑、失眠', '慢慢走出焦虑'],
+            ['触底、结束', '触底反弹'],
+            ['观察、新消息', '口舌是非'],
+            ['果断行动', '鲁莽伤人'],
+            ['理性、界限清晰', '冷漠刻薄'],
+            ['公正、逻辑权威', '固执强压']
+          ]
+        },
+        {
+          key: 'pentacles', name: '星币', glyph: '🪙',
+          cards: [
+            ['新机会、实际的回报', '错失、投入打水漂'],
+            ['平衡收支、灵活周转', '分身乏术'],
+            ['协作、打基础', '配合不顺'],
+            ['保守、守住资源', '抓得太紧'],
+            ['拮据、被排除在外', '转机、援助'],
+            ['给予与接受', '关系失衡'],
+            ['耐心等收成', '方向不对'],
+            ['专注打磨、勤勉', '重复没有成长'],
+            ['自给自足、享受成果', '过度依赖'],
+            ['长期稳定、家族支撑', '财务压力'],
+            ['学习、务实的新开始', '拖延、不落地'],
+            ['稳扎稳打、可靠', '过于保守'],
+            ['务实、照顾人', '只顾琐碎'],
+            ['富足、稳健掌舵', '贪心、只看物质']
+          ]
+        }
+      ];
+
+      var DECK = [];
+      MAJOR.forEach(function (m) {
+        DECK.push({
+          name: m[1], en: m[2], num: m[0], glyph: '✦',
+          up: m[3], rev: m[4], major: true
+        });
+      });
+      SUITS.forEach(function (s) {
+        s.cards.forEach(function (c, i) {
+          DECK.push({
+            name: s.name + RANKS[i], en: s.name, num: String(i + 1), glyph: s.glyph,
+            up: c[0], rev: c[1], major: false
+          });
+        });
+      });
+
+      /* ============================================================
+         随机
+         ============================================================ */
+      function randInt(n) {
+        if (window.crypto && window.crypto.getRandomValues) {
+          var buf = new Uint32Array(1);
+          var limit = Math.floor(4294967296 / n) * n;
+          var v;
+          do { window.crypto.getRandomValues(buf); v = buf[0]; } while (v >= limit);
+          return v % n;
+        }
+        return Math.floor(Math.random() * n);
+      }
+
+      function shuffle(arr) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = randInt(i + 1);
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+
+      /* ============================================================
+         界面
+         ============================================================ */
+      var board = $('#board');
+      var reading = $('#reading');
+      var summary = $('#summary');
+      var resultPanel = $('#resultPanel');
+      var resultTitle = $('#resultTitle');
+      var drawBtn = $('#drawBtn');
+      var clearBtn = $('#clearBtn');
+      var spreadSeg = $('#spreadSeg');
+      var questionInput = $('#question');
+
+      var spread = 1;
+      var busy = false;
+
+      spreadSeg.addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-spread]');
+        if (!btn) return;
+        spread = Number(btn.getAttribute('data-spread'));
+        Array.prototype.forEach.call(spreadSeg.children, function (b) {
+          b.classList.toggle('active', b === btn);
+        });
+      });
+
+      function makeCard(card, reversed, position) {
+        var fig = document.createElement('figure');
+        fig.className = 'tarot-card' + (reversed ? ' reversed' : '');
+
+        var inner = document.createElement('div');
+        inner.className = 'tc-inner';
+
+        var back = document.createElement('div');
+        back.className = 'tc-back';
+        back.textContent = '☾';
+
+        var front = document.createElement('div');
+        front.className = 'tc-front';
+
+        var num = document.createElement('span');
+        num.className = 'tc-num';
+        num.textContent = card.num;
+
+        var glyph = document.createElement('span');
+        glyph.className = 'tc-glyph';
+        glyph.textContent = card.glyph;
+
+        var name = document.createElement('strong');
+        name.className = 'tc-name';
+        name.textContent = card.name;
+
+        var en = document.createElement('span');
+        en.className = 'tc-en';
+        en.textContent = card.en;
+
+        front.appendChild(num);
+        front.appendChild(glyph);
+        front.appendChild(name);
+        front.appendChild(en);
+        inner.appendChild(back);
+        inner.appendChild(front);
+        fig.appendChild(inner);
+
+        var cap = document.createElement('figcaption');
+        cap.textContent = (position || '') + (position ? ' · ' : '') + (reversed ? '逆位' : '正位');
+        fig.appendChild(cap);
+
+        return fig;
+      }
+
+      function readLine(card, reversed, position) {
+        var row = document.createElement('div');
+        row.className = 'result-row';
+
+        var label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = position || '牌意';
+
+        var val = document.createElement('span');
+        val.className = 'result-value';
+        val.style.fontWeight = '400';
+        val.textContent = card.name + '（' + (reversed ? '逆位' : '正位') + '）：' +
+          (reversed ? card.rev : card.up);
+
+        row.appendChild(label);
+        row.appendChild(val);
+        return row;
+      }
+
+      function makeSummary(drawn) {
+        var total = drawn.length;
+        var upCount = drawn.filter(function (d) { return !d.reversed; }).length;
+
+        if (total === 1) {
+          return drawn[0].reversed
+            ? '这张逆位牌更像是提醒：先看看哪里用力过猛，或者哪一步其实还没准备好。'
+            : '这张正位牌的意思是顺着这个方向走没问题，先把眼前这一小步做扎实。';
+        }
+
+        if (upCount === total) {
+          return '三张全是正位，整体走得比较顺。该推进的事可以推进，记得把注意力放在「现在」这张上。';
+        }
+        if (upCount === 2) {
+          return '整体方向是通的，但有一张是逆位。看看它落在哪个位置，那一环需要你多留一点心。';
+        }
+        if (upCount === 1) {
+          return '阻力偏多，硬推容易消耗自己。先把能确定的事稳住，再决定下一步。';
+        }
+        return '三张都是逆位，与其急着做决定，不如先调整状态——现在最该处理的是你自己。';
+      }
+
+      function draw() {
+        if (busy) return;
+        busy = true;
+        drawBtn.disabled = true;
+
+        var positions = spread === 1 ? ['此刻'] : ['过去', '现在', '未来'];
+        var picked = shuffle(DECK).slice(0, spread).map(function (card, i) {
+          return { card: card, reversed: randInt(2) === 1, position: positions[i] };
+        });
+
+        board.innerHTML = '';
+        reading.innerHTML = '';
+        summary.textContent = '';
+        resultPanel.hidden = false;
+
+        picked.forEach(function (p) {
+          board.appendChild(makeCard(p.card, p.reversed, p.position));
+        });
+
+        var q = questionInput.value.trim();
+        resultTitle.textContent = q ? '关于「' + q + '」' : '解读';
+
+        // 依次翻牌
+        var cards = board.querySelectorAll('.tarot-card');
+        Array.prototype.forEach.call(cards, function (el, i) {
+          setTimeout(function () { el.classList.add('flipped'); }, 260 + i * 260);
+        });
+
+        setTimeout(function () {
+          picked.forEach(function (p) {
+            reading.appendChild(readLine(p.card, p.reversed, p.position));
+          });
+          summary.textContent = makeSummary(picked);
+          busy = false;
+          drawBtn.disabled = false;
+          resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 300 + picked.length * 260);
+      }
+
+      drawBtn.addEventListener('click', draw);
+
+      clearBtn.addEventListener('click', function () {
+        resultPanel.hidden = true;
+        board.innerHTML = '';
+        reading.innerHTML = '';
+        summary.textContent = '';
+      });
+
+      /* 首次进入给一点提示牌背 */
+      board.innerHTML = '';
+      [0, 1, 2].forEach(function () {
+        var fig = document.createElement('figure');
+        fig.className = 'tarot-card idle';
+        var inner = document.createElement('div');
+        inner.className = 'tc-inner';
+        var back = document.createElement('div');
+        back.className = 'tc-back';
+        back.textContent = '☾';
+        inner.appendChild(back);
+        fig.appendChild(inner);
+        board.appendChild(fig);
+      });
+      resultPanel.hidden = false;
+      resultTitle.textContent = '还没抽牌';
+      summary.textContent = '点上面的「抽牌」，牌会慢慢翻开。';
+    })();
+  </script>
+</body>
+</html>
