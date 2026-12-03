@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>塔罗抽牌 · 小工具箱</title>
-  <meta name="description" content="在线塔罗抽牌：78 张韦特体系塔罗牌，支持单张指引与过去/现在/未来三张牌阵，含正位逆位解读。纯本地随机，仅供娱乐。">
+  <meta name="description" content="在线塔罗抽牌：78 张韦特体系塔罗牌，支持单张指引与过去/现在/未来三张牌阵，含正位逆位解读，可接入 DeepSeek 生成 AI 个性化解读。纯本地随机，仅供娱乐。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
   <script>
     (function () {
@@ -37,7 +37,7 @@
       <div class="page-head">
         <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
         <h1>塔罗抽牌</h1>
-        <p>78 张韦特体系塔罗，正位逆位随机。心里先想清楚问题，再抽牌。</p>
+        <p>78 张韦特体系塔罗，正位逆位随机。心里先想清楚问题，再抽牌。填了自己的 API Key 后，还能生成 AI 个性化解读。</p>
       </div>
 
       <div class="tool-layout">
@@ -64,6 +64,30 @@
           <div class="hint" style="margin-top:14px">
             牌是随机抽的，解读也只是一种自我对话的参考，别把它当成决定。
           </div>
+
+          <details class="ai-setup" id="aiSetup">
+            <summary>AI 解读设置（可选）</summary>
+            <div class="field">
+              <label for="aiKey">DeepSeek API Key</label>
+              <input class="input" id="aiKey" type="password" autocomplete="off" spellcheck="false"
+                     placeholder="sk-...">
+            </div>
+            <div class="field">
+              <label for="aiModel">模型</label>
+              <select class="input" id="aiModel">
+                <option value="deepseek-flash">deepseek-flash · 快、便宜</option>
+                <option value="deepseek-v4-pro">deepseek-v4-pro · 慢、解读更深入</option>
+              </select>
+            </div>
+            <div class="qr-actions">
+              <button class="btn btn-primary" id="aiSave" type="button">保存</button>
+              <button class="btn" id="aiClear" type="button">清除</button>
+            </div>
+            <div class="hint" id="aiKeyState" style="margin-top:10px"></div>
+            <div class="hint" style="margin-top:8px">
+              Key 只存在你自己的浏览器里，抽牌后直接发往 api.deepseek.com。本站没有服务器，也不会上传或收集你的 Key。
+            </div>
+          </details>
         </div>
 
         <div class="panel">
@@ -90,6 +114,18 @@
         <div class="tarot-board" id="board"></div>
         <div class="result-list" id="reading" style="margin-top:18px"></div>
         <div class="hint" id="summary" style="margin-top:14px"></div>
+
+        <div class="ai-reading" id="aiPanel" hidden>
+          <div class="ai-head">
+            <strong>AI 解读</strong>
+            <span class="ai-status" id="aiStatus"></span>
+            <button class="btn" id="aiRetry" type="button">重新生成</button>
+          </div>
+          <div class="ai-text" id="aiText"></div>
+        </div>
+        <div class="hint" id="aiTip" hidden>
+          想要更贴合的解读？在上面「AI 解读设置」里填一个 DeepSeek API Key，抽牌后会自动生成个性化解读。
+        </div>
       </div>
     </div>
   </main>
@@ -267,9 +303,201 @@
       var clearBtn = $('#clearBtn');
       var spreadSeg = $('#spreadSeg');
       var questionInput = $('#question');
+      var aiSetup = $('#aiSetup');
+      var aiKey = $('#aiKey');
+      var aiModel = $('#aiModel');
+      var aiSave = $('#aiSave');
+      var aiClear = $('#aiClear');
+      var aiKeyState = $('#aiKeyState');
+      var aiPanel = $('#aiPanel');
+      var aiStatus = $('#aiStatus');
+      var aiText = $('#aiText');
+      var aiRetry = $('#aiRetry');
+      var aiTip = $('#aiTip');
 
       var spread = 1;
       var busy = false;
+      var lastDraw = null;
+      var aiAbort = null;
+
+      /* ============================================================
+         AI 解读（可选）：Key 只存在本机 localStorage，
+         请求直接从浏览器发往 api.deepseek.com
+         ============================================================ */
+      var KEY_STORE = 'tb-ds-key';
+      var MODEL_STORE = 'tb-ds-model';
+
+      function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+      function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+      function getAIKey() { return lsGet(KEY_STORE); }
+      function getAIModel() { return lsGet(MODEL_STORE) || 'deepseek-flash'; }
+
+      function updateKeyState() {
+        var k = getAIKey();
+        if (k) {
+          aiKeyState.textContent = '已保存 Key（长度 ' + k.length + '），只存在本机浏览器。';
+          aiKeyState.className = 'hint ok-hint';
+          aiKey.value = '';
+          aiKey.placeholder = '已保存，输入新 Key 可替换';
+        } else {
+          aiKeyState.textContent = '还没有设置 Key，AI 解读未启用。';
+          aiKeyState.className = 'hint';
+          aiKey.placeholder = 'sk-...';
+        }
+        aiTip.hidden = !!k;
+      }
+
+      aiModel.value = getAIModel();
+
+      aiSave.addEventListener('click', function () {
+        var v = aiKey.value.trim();
+        if (!v) {
+          aiKeyState.textContent = '请先粘贴 DeepSeek API Key。';
+          aiKeyState.className = 'hint err-hint';
+          return;
+        }
+        lsSet(KEY_STORE, v);
+        lsSet(MODEL_STORE, aiModel.value);
+        aiSetup.open = false;
+        updateKeyState();
+      });
+
+      aiClear.addEventListener('click', function () {
+        lsDel(KEY_STORE);
+        lsDel(MODEL_STORE);
+        aiModel.value = 'deepseek-flash';
+        aiPanel.hidden = true;
+        updateKeyState();
+      });
+
+      aiModel.addEventListener('change', function () {
+        if (getAIKey()) lsSet(MODEL_STORE, aiModel.value);
+      });
+
+      function buildMessages(picked, question) {
+        var system = '你是一名塔罗解读助手，用简体中文写作。风格温和、务实、不说教，不宿命论，' +
+          '不说“命中注定”“一定会”这类绝对的话。根据抽到的牌、正逆位和牌阵位置，给出贴合问题的解读，' +
+          '150–300 字，分 2–3 个自然段，用纯文本，不要 Markdown 标题、列表或加粗。' +
+          '结合牌意指出当下的状态和可行的方向，最后给 1–2 条具体、能马上做的小建议。' +
+          '不提供医疗、法律、投资等专业建议。';
+
+        var lines = picked.map(function (p) {
+          return p.position + '：' + p.card.name + '（' + (p.reversed ? '逆位' : '正位') + '）' +
+            '，关键词：' + (p.reversed ? p.card.rev : p.card.up);
+        });
+
+        var user = '问题：' + (question || '没有具体问题，只想知道当下需要注意什么') + '\n' +
+          '牌阵：' + (picked.length === 1 ? '单张 · 此刻指引' : '三张 · 过去 / 现在 / 未来') + '\n' +
+          lines.join('\n') + '\n\n请给出解读。';
+
+        return [
+          { role: 'system', content: system },
+          { role: 'user', content: user }
+        ];
+      }
+
+      var AI_ERR = {
+        401: 'Key 无效或已过期，请重新填写。',
+        402: 'DeepSeek 账户余额不足。',
+        422: '请求参数有误，换一个模型再试。',
+        429: '请求太频繁，稍等一会儿再试。',
+        500: 'DeepSeek 服务暂时出错，稍后再试。',
+        503: 'DeepSeek 服务繁忙，稍后再试。'
+      };
+
+      function requestAI(picked, question) {
+        var key = getAIKey();
+        if (!key) { aiTip.hidden = false; return; }
+        if (aiAbort) aiAbort.abort();
+        var ctrl = new AbortController();
+        aiAbort = ctrl;
+
+        aiPanel.hidden = false;
+        aiText.textContent = '';
+        aiStatus.textContent = '生成中…';
+        aiStatus.className = 'ai-status';
+        aiRetry.disabled = true;
+        aiTip.hidden = true;
+
+        var payload = {
+          model: getAIModel(),
+          messages: buildMessages(picked, question),
+          max_tokens: 3000,
+          stream: true
+        };
+
+        var finished = false;
+        function finish(text) {
+          if (finished) return;
+          finished = true;
+          if (!aiText.textContent.trim()) {
+            aiStatus.textContent = '生成失败';
+            aiText.textContent = '⚠ 模型没有返回正文（可能被截断或额度不足），请点「重新生成」再试。';
+          } else {
+            aiStatus.textContent = text || '仅供娱乐参考';
+          }
+          aiRetry.disabled = false;
+        }
+
+        fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + key
+          },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        }).then(function (res) {
+          if (!res.ok) {
+            return res.text().then(function (t) {
+              var detail = '';
+              try { detail = JSON.parse(t).error.message || ''; } catch (e) {}
+              if (res.status === 401) detail = '';
+              throw new Error(AI_ERR[res.status] || ('请求失败（' + res.status + '）' + (detail ? '：' + detail : '')));
+            });
+          }
+
+          var reader = res.body.getReader();
+          var decoder = new TextDecoder('utf-8');
+          var buf = '';
+
+          function pump() {
+            return reader.read().then(function (r) {
+              if (r.done) { finish(); return; }
+              buf += decoder.decode(r.value, { stream: true });
+              var idx;
+              while ((idx = buf.indexOf('\n')) >= 0) {
+                var line = buf.slice(0, idx).trim();
+                buf = buf.slice(idx + 1);
+                if (line.indexOf('data:') !== 0) continue;
+                var data = line.slice(5).trim();
+                if (data === '[DONE]') { finish(); return; }
+                try {
+                  var j = JSON.parse(data);
+                  var delta = j.choices && j.choices[0] && j.choices[0].delta;
+                  if (delta && delta.content) aiText.textContent += delta.content;
+                } catch (e) {}
+              }
+              return pump();
+            });
+          }
+          return pump();
+        }).catch(function (e) {
+          if (e.name === 'AbortError') return;
+          var msg = e.message || '请求失败';
+          if (e instanceof TypeError) msg = '网络或跨域请求失败，检查网络后再试。';
+          aiStatus.textContent = '生成失败';
+          aiText.textContent += (aiText.textContent ? '\n\n' : '') + '⚠ ' + msg;
+          aiRetry.disabled = false;
+        });
+      }
+
+      aiRetry.addEventListener('click', function () {
+        if (lastDraw) requestAI(lastDraw.picked, lastDraw.question);
+      });
+
+      updateKeyState();
 
       spreadSeg.addEventListener('click', function (e) {
         var btn = e.target.closest('button[data-spread]');
@@ -370,6 +598,11 @@
         if (busy) return;
         busy = true;
         drawBtn.disabled = true;
+        if (aiAbort) aiAbort.abort();
+        aiPanel.hidden = true;
+        aiText.textContent = '';
+        aiStatus.textContent = '';
+        aiRetry.disabled = false;
 
         var positions = spread === 1 ? ['此刻'] : ['过去', '现在', '未来'];
         var picked = shuffle(DECK).slice(0, spread).map(function (card, i) {
@@ -402,16 +635,23 @@
           busy = false;
           drawBtn.disabled = false;
           resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          lastDraw = { picked: picked, question: q };
+          requestAI(picked, q);
         }, 300 + picked.length * 260);
       }
 
       drawBtn.addEventListener('click', draw);
 
       clearBtn.addEventListener('click', function () {
+        if (aiAbort) aiAbort.abort();
         resultPanel.hidden = true;
         board.innerHTML = '';
         reading.innerHTML = '';
         summary.textContent = '';
+        aiPanel.hidden = true;
+        aiText.textContent = '';
+        aiStatus.textContent = '';
+        aiTip.hidden = true;
       });
 
       /* 首次进入给一点提示牌背 */
