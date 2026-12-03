@@ -801,3 +801,107 @@ img { max-width: 100%; display: block; }
   min-height: 24px;
 }
 .ai-text:empty::before { content: '正在思考…'; color: var(--muted); }
+
+/* ============================================================
+   周易算卦
+   ============================================================ */
+.num-pair { display: flex; gap: 10px; }
+.num-pair .input { flex: 1; min-width: 0; }
+
+.coins {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  padding: 10px 0 18px;
+}
+.coins .coin {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow: inset 0 0 0 3px var(--surface), 0 2px 8px rgba(20, 30, 60, .08);
+  transition: transform .18s ease, border-color .18s ease, color .18s ease;
+}
+.coins .coin.yang { color: var(--accent); border-color: var(--accent); }
+.coins .coin.yin { color: var(--muted); }
+.coins.shaking .coin { animation: coinShake .22s linear infinite; }
+.coins.shaking .coin:nth-child(2) { animation-delay: .06s; }
+.coins.shaking .coin:nth-child(3) { animation-delay: .12s; }
+@keyframes coinShake {
+  0% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-6px) rotate(-8deg); }
+  50% { transform: translateY(0) rotate(0); }
+  75% { transform: translateY(-3px) rotate(6deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+.move-val { color: var(--accent); font-weight: 600 !important; }
+
+.hex-pair {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 34px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+}
+.hex-fig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 170px;
+}
+.hex-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 20px 26px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.hex-fig.is-changed .hex-bars {
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+.hex-line { display: flex; gap: 8px; align-items: center; height: 12px; }
+.hex-line i {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--text);
+  opacity: .82;
+}
+.hex-line.yang i { width: 96px; }
+.hex-line.yin i { width: 44px; }
+.hex-line.moving i {
+  background: var(--accent);
+  opacity: 1;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.hex-cap { font-size: 12px; color: var(--muted); letter-spacing: .1em; }
+.hex-name { font-size: 17px; letter-spacing: .03em; }
+.hex-sub { font-size: 12.5px; color: var(--muted); }
+.hex-arrow {
+  align-self: center;
+  font-size: 26px;
+  color: var(--muted);
+  padding-top: 40px;
+}
+
+@media (max-width: 520px) {
+  .hex-pair { gap: 16px; }
+  .hex-fig { min-width: 140px; }
+  .hex-bars { padding: 16px 18px; }
+  .hex-line.yang i { width: 78px; }
+  .hex-line.yin i { width: 35px; }
+  .hex-arrow { padding-top: 30px; font-size: 20px; }
+  .coins .coin { width: 50px; height: 50px; font-size: 16px; }
+}
