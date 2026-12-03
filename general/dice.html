@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>真心话大冒险 · 小工具箱</title>
+  <meta name="description" content="在线真心话大冒险：投骰子后选择真心话或大冒险，每次推荐 5 个问题或轻松任务，可以换一换。适合聚会暖场，纯本地随机。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>真心话大冒险</h1>
+        <p>先投骰子，再选真心话或大冒险。每次给 5 条推荐，不合口味就换一换。</p>
+      </div>
+
+      <div class="tool-layout">
+        <div class="panel">
+          <div class="dice-stage">
+            <div class="dice" id="dice" data-face="1" aria-label="骰子">
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+            </div>
+          </div>
+
+          <div class="qr-actions" style="justify-content:center">
+            <button class="btn btn-primary" id="rollBtn" type="button">投骰子</button>
+            <button class="btn" id="againBtn" type="button">再投一次</button>
+          </div>
+          <div class="hint" id="rollState" style="margin-top:12px;text-align:center">
+            点「投骰子」开始，点数只是个仪式感。
+          </div>
+
+          <div class="field" style="margin-top:22px">
+            <label>投完选一个</label>
+            <div class="seg" id="modeSeg">
+              <button type="button" data-mode="truth" disabled>真心话</button>
+              <button type="button" data-mode="dare" disabled>大冒险</button>
+            </div>
+          </div>
+
+          <div class="hint" style="margin-top:14px">
+            玩归玩，别勉强别人做不愿意的事；涉及隐私的问题可以跳过。
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>怎么玩</h2>
+          <div class="result-list">
+            <div class="result-row">
+              <span class="label">投骰子</span>
+              <span class="result-value" style="font-weight:400">先投一次，表示这一轮开始。点数大小不影响游戏。</span>
+            </div>
+            <div class="result-row">
+              <span class="label">选类型</span>
+              <span class="result-value" style="font-weight:400">真心话回答问题，大冒险做一件轻松的小任务。</span>
+            </div>
+            <div class="result-row">
+              <span class="label">换一换</span>
+              <span class="result-value" style="font-weight:400">5 条都不喜欢就点「换一换」，会重新抽 5 条。</span>
+            </div>
+            <div class="result-row">
+              <span class="label">选中</span>
+              <span class="result-value" style="font-weight:400">点一下某一条，可以把它标记成这轮要做的。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="playPanel" hidden>
+        <div class="play-head">
+          <h2 id="modeTitle">真心话</h2>
+          <button class="btn" id="shuffleBtn" type="button">换一换</button>
+        </div>
+        <ol class="dice-list" id="list"></ol>
+        <div class="hint" id="playHint" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地随机 · 仅供娱乐</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+
+      /* ============================================================
+         题库：真心话 / 轻松版大冒险
+         ============================================================ */
+      var TRUTHS = [
+        '你手机相册里最后一张照片是什么？给大家看看。',
+        '你最近一次想哭是因为什么？',
+        '你做过最尴尬的一件事是什么？',
+        '你最想删掉的黑历史是什么？',
+        '你偷偷羡慕过在场的谁？为什么？',
+        '你上一次说谎是什么时候？说了什么？',
+        '你手机里最舍不得删的聊天记录是什么？',
+        '你有没有假装喜欢过别人送的东西？',
+        '你最近一次熬夜是在干什么？',
+        '你做过最冲动的一次消费是什么？',
+        '如果能匿名吐槽一个人，你会吐槽谁？',
+        '你收藏夹里最不想被别人看到的是什么？',
+        '你最近一次 emo 是因为什么？',
+        '你有没有对朋友撒过善意的谎？说说看。',
+        '你最不想让爸妈知道的一件事是什么？',
+        '你觉得自己最虚伪的一次是什么时候？',
+        '你会因为什么跟好朋友绝交？',
+        '你有没有偷偷和身边人比较过？比什么？',
+        '你第一次心动是什么时候？',
+        '你最近一次说“我没事”其实很有事，是什么情况？',
+        '你做过最丢脸的表白或被表白经历是什么？',
+        '你有没有在背后说过别人坏话？现在怎么看？',
+        '你最后悔的一次选择是什么？',
+        '你最近一次被夸是什么？你信了吗？',
+        '你偷偷练过什么没人知道的技能？',
+        '你最长多久没洗头？',
+        '你朋友圈分组屏蔽过谁？为什么？',
+        '你最想回到哪一天？为什么？',
+        '你手机电量最低用到过多少？当时在干嘛？',
+        '如果现在能删掉一段记忆，你会删哪段？',
+        '你最近一次因为小事发火是什么？',
+        '你有没有装作很懂其实完全不会的时候？',
+        '你最想对在场某个人说但一直没说出口的话是什么？',
+        '你觉得自己最不成熟的地方是什么？',
+        '你有没有为了合群做过不想做的事？',
+        '你最近一次真心觉得“我好幸福”是什么时候？'
+      ];
+
+      var DARES = [
+        '用最夸张的语气夸在场每个人一句。',
+        '学一种动物叫，直到有人猜中是什么。',
+        '用播音腔念一遍手机里最近一条消息。',
+        '给通讯录第 10 个人发一句“在吗”，不许解释。',
+        '用方言说一句“今天天气真好”。',
+        '现场唱一首歌的副歌，至少 15 秒。',
+        '模仿在场一个人说话，让大家猜是谁。',
+        '用左手写下自己的名字并展示。',
+        '做一个最丑的表情，保持 5 秒。',
+        '讲一个冷笑话，没人笑就再讲一个。',
+        '用三个词形容自己，不能是“可爱、帅、美”。',
+        '给微信文件传输助手发一句今天的心情。',
+        '原地转三圈，然后走一条直线。',
+        '用鼻子顶住一支笔坚持 10 秒。',
+        '把手机相册第 3 张照片给大家看，不想就跳过。',
+        '用最简单的舞步跳 10 秒。',
+        '模仿一位老师的口头禅。',
+        '用三种语气各说一遍“我错了”。',
+        '现场编一句广告词夸在场某个人。',
+        '闭上眼指出在场某个人的方向。',
+        '用嘴叼住一张纸坚持 15 秒。',
+        '和每个人击掌，对方要说一句夸奖。',
+        '用英文介绍自己 20 秒。',
+        '学婴儿哭 5 秒。',
+        '把最近一条朋友圈念出来。',
+        '做 10 个深蹲，边做边报数。',
+        '用气声说一句“我是小可爱”。',
+        '让左边的人在你手背上画一个图案。',
+        '模仿电影里的经典台词一句。',
+        '把鞋带解开再系上，自己计时。',
+        '用一句话向空气表白，要深情。',
+        '给在场一个人取一个外号，并解释原因。',
+        '用手机自拍一张最搞怪的照片，给大家看 3 秒。',
+        '把“你好”用五种不同的情绪说一遍。',
+        '现场模仿一个表情包的动作。'
+      ];
+
+      /* ============================================================
+         随机
+         ============================================================ */
+      function randInt(n) {
+        if (window.crypto && window.crypto.getRandomValues) {
+          var buf = new Uint32Array(1);
+          var limit = Math.floor(4294967296 / n) * n;
+          var v;
+          do { window.crypto.getRandomValues(buf); v = buf[0]; } while (v >= limit);
+          return v % n;
+        }
+        return Math.floor(Math.random() * n);
+      }
+
+      function shuffle(arr) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = randInt(i + 1);
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+
+      function pick5(pool) {
+        return shuffle(pool).slice(0, 5);
+      }
+
+      /* ============================================================
+         界面
+         ============================================================ */
+      var dice = $('#dice');
+      var pips = dice.querySelectorAll('.pip');
+      var rollBtn = $('#rollBtn');
+      var againBtn = $('#againBtn');
+      var rollState = $('#rollState');
+      var modeSeg = $('#modeSeg');
+      var playPanel = $('#playPanel');
+      var modeTitle = $('#modeTitle');
+      var list = $('#list');
+      var shuffleBtn = $('#shuffleBtn');
+      var playHint = $('#playHint');
+
+      var FACE_PIPS = {
+        1: [4],
+        2: [0, 8],
+        3: [0, 4, 8],
+        4: [0, 2, 6, 8],
+        5: [0, 2, 4, 6, 8],
+        6: [0, 2, 3, 5, 6, 8]
+      };
+
+      function setDice(n) {
+        dice.setAttribute('data-face', String(n));
+        var on = FACE_PIPS[n] || [];
+        Array.prototype.forEach.call(pips, function (p, i) {
+          p.classList.toggle('on', on.indexOf(i) >= 0);
+        });
+      }
+
+      var rolling = false;
+      var rolled = false;
+      var mode = null;
+      var currentPool = null;
+
+      function enableModes(on) {
+        Array.prototype.forEach.call(modeSeg.children, function (b) {
+          b.disabled = !on;
+        });
+      }
+
+      function roll() {
+        if (rolling) return;
+        rolling = true;
+        rollBtn.disabled = true;
+        againBtn.disabled = true;
+        playPanel.hidden = true;
+        rolled = false;
+        mode = null;
+        currentPool = null;
+        enableModes(false);
+        Array.prototype.forEach.call(modeSeg.children, function (b) { b.classList.remove('active'); });
+
+        dice.classList.add('rolling');
+        var ticks = 0;
+        var timer = setInterval(function () {
+          setDice(1 + randInt(6));
+          if (++ticks >= 8) {
+            clearInterval(timer);
+            dice.classList.remove('rolling');
+            var n = 1 + randInt(6);
+            setDice(n);
+            rolling = false;
+            rolled = true;
+            rollBtn.disabled = false;
+            againBtn.disabled = false;
+            rollState.textContent = '掷出 ' + n + ' 点。现在选真心话或大冒险吧。';
+            enableModes(true);
+            playHint.textContent = '';
+          }
+        }, 70);
+      }
+
+      rollBtn.addEventListener('click', roll);
+      againBtn.addEventListener('click', roll);
+
+      function renderList(items) {
+        list.innerHTML = '';
+        items.forEach(function (text, i) {
+          var li = document.createElement('li');
+          var num = document.createElement('span');
+          num.className = 'num';
+          num.textContent = String(i + 1);
+          var span = document.createElement('span');
+          span.className = 'text';
+          span.textContent = text;
+          li.appendChild(num);
+          li.appendChild(span);
+          li.addEventListener('click', function () {
+            Array.prototype.forEach.call(list.children, function (c) {
+              c.classList.toggle('picked', c === li);
+            });
+          });
+          list.appendChild(li);
+        });
+      }
+
+      function showMode(m) {
+        if (!rolled) {
+          rollState.textContent = '先投一次骰子，再选真心话或大冒险。';
+          return;
+        }
+        mode = m;
+        Array.prototype.forEach.call(modeSeg.children, function (b) {
+          b.classList.toggle('active', b.getAttribute('data-mode') === m);
+        });
+        currentPool = m === 'truth' ? TRUTHS : DARES;
+        modeTitle.textContent = m === 'truth' ? '真心话' : '大冒险';
+        renderList(pick5(currentPool));
+        playPanel.hidden = false;
+        playHint.textContent = m === 'truth'
+          ? '不想回答的问题可以直接跳过，没人会勉强你。'
+          : '这些大冒险都是低成本的小任务，做不到就换一条。';
+        playPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      modeSeg.addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-mode]');
+        if (!btn || btn.disabled) return;
+        showMode(btn.getAttribute('data-mode'));
+      });
+
+      shuffleBtn.addEventListener('click', function () {
+        if (!currentPool) return;
+        renderList(pick5(currentPool));
+      });
+
+      setDice(1);
+    })();
+  </script>
+</body>
+</html>
