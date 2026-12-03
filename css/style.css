@@ -637,3 +637,115 @@ img { max-width: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- 番茄钟 ---------- */
+.timer {
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: clamp(56px, 13vw, 110px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.03em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  margin: 18px 0 6px;
+}
+.timer-mode { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+.meter { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.meter > i {
+  display: block; height: 100%; width: 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width .25s linear;
+}
+.check {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 14.5px; color: var(--text); cursor: pointer;
+}
+.check input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+/* ---------- 塔罗 ---------- */
+.tarot-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.tarot-card { margin: 0; perspective: 900px; }
+.tarot-card.idle .tc-inner { opacity: .6; }
+
+.tc-inner {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  transform-style: preserve-3d;
+  transition: transform .65s cubic-bezier(.2, .7, .2, 1);
+}
+.tarot-card.flipped .tc-inner { transform: rotateY(180deg); }
+
+.tc-back, .tc-front {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.tc-back {
+  background:
+    radial-gradient(circle at 50% 30%, rgba(255,255,255,.10), transparent 55%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 2px, transparent 2px 9px),
+    linear-gradient(150deg, #232a4d, #3a2b63 55%, #1d2340);
+  color: #c9c2ff;
+  font-size: 42px;
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: inset 0 0 0 4px rgba(255,255,255,.05), 0 8px 24px rgba(20,30,60,.18);
+}
+
+.tc-front {
+  transform: rotateY(180deg);
+  background: linear-gradient(170deg, #fdfaf1, #f4eddc);
+  color: #2a2a33;
+  border: 1px solid #e2d8bf;
+  box-shadow: 0 8px 24px rgba(20,30,60,.16);
+  padding: 12px;
+  text-align: center;
+}
+.tarot-card.reversed .tc-front { transform: rotateY(180deg) rotate(180deg); }
+
+.tc-num {
+  font: 600 13px ui-monospace, "SF Mono", Consolas, monospace;
+  color: #8a8271;
+  letter-spacing: .08em;
+}
+.tc-glyph { font-size: 34px; line-height: 1; }
+.tc-name {
+  font-size: clamp(13px, 2.4vw, 17px);
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.tc-en {
+  font-size: 10.5px;
+  color: #8a8271;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.tarot-card figcaption {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .tarot-board { gap: 10px; }
+  .tc-back { font-size: 30px; }
+  .tc-glyph { font-size: 24px; }
+  .tc-en { font-size: 9px; }
+  .tarot-card figcaption { font-size: 12px; }
+}
