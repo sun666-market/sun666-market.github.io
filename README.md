@@ -12,8 +12,6 @@ https://sun666-market.github.io/
 | --- | --- |
 | 二维码生成 | 文字 / 链接生成二维码，支持中文（UTF-8），可下载 PNG |
 | 图片取色器 | 上传或粘贴图片，点击取色，显示 HEX / RGB / HSL，并提取 8 色主色板 |
-| 单位换算 | 长度、重量、温度、面积、体积、速度、数据存储、时间 |
-| 进制转换 | 二进制 / 八进制 / 十进制 / 十六进制实时联动，支持大整数 |
 | 时间戳转换 | 时间戳与日期时间互转，支持秒 / 毫秒、本地时间与 UTC |
 | 塔罗抽牌 | 78 张韦特塔罗随机抽取，单张或过去 / 现在 / 未来三张牌阵，含正逆位解读；可填入自己的 DeepSeek API Key 生成 AI 个性化解读（Key 只存本机浏览器，仅供娱乐） |
 | 周易算卦 | 三枚铜钱摇六爻得本卦、动爻与变卦，或梅花易数报数 / 时间起卦；附卦意解读和可选 AI 详解（仅供娱乐） |
@@ -50,9 +48,11 @@ python -m http.server 8765
 └── general/
     ├── qrcode.html
     ├── color.html
-    ├── unit.html
-    ├── base.html
-    └── timestamp.html
+    ├── timestamp.html
+    ├── tarot.html
+    ├── yijing.html
+    ├── dice.html
+    └── portfolio.html
 ```
 
 ## 许可
