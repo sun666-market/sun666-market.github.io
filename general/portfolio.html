@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>作品集 · 小工具箱</title>
+  <meta name="description" content="孙新奥的作品集：摄影图片、视频、文件和外部链接，支持直接查看或跳转。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>作品集</h1>
+        <p>摄影、视频、文件和外部链接。先留好位置，内容随时往里补。</p>
+        <div class="work-nav">
+          <a class="chip" href="#photos">图片</a>
+          <a class="chip" href="#videos">视频</a>
+          <a class="chip" href="#files">文件</a>
+          <a class="chip" href="#links">链接</a>
+        </div>
+      </div>
+
+      <section class="work-section" id="photos">
+        <div class="work-head">
+          <h2>图片</h2>
+          <span class="work-count" data-count="photos"></span>
+        </div>
+        <p class="work-desc">摄影和截图，点开看大图。</p>
+        <div class="photo-grid" id="photoGrid"></div>
+      </section>
+
+      <section class="work-section" id="videos">
+        <div class="work-head">
+          <h2>视频</h2>
+          <span class="work-count" data-count="videos"></span>
+        </div>
+        <p class="work-desc">支持直接播放的视频文件，或 B 站 / YouTube 等嵌入播放。</p>
+        <div class="video-grid" id="videoGrid"></div>
+      </section>
+
+      <section class="work-section" id="files">
+        <div class="work-head">
+          <h2>文件</h2>
+          <span class="work-count" data-count="files"></span>
+        </div>
+        <p class="work-desc">文档、压缩包、课件等，点击下载或在新标签页打开。</p>
+        <div class="file-list" id="fileList"></div>
+      </section>
+
+      <section class="work-section" id="links">
+        <div class="work-head">
+          <h2>链接</h2>
+          <span class="work-count" data-count="links"></span>
+        </div>
+        <p class="work-desc">其他作品、主页和外部项目，点击跳转。</p>
+        <div class="link-grid" id="linkGrid"></div>
+      </section>
+
+      <details class="ai-setup" style="margin-top:34px">
+        <summary>怎么往里加内容（维护说明）</summary>
+        <div class="hint" style="margin-top:10px;line-height:1.9">
+          编辑本页脚本顶部的 <code>WORKS</code>：图片填 <code>src</code>；视频用 <code>kind: 'file'</code> 填 mp4 地址，或用
+          <code>kind: 'embed'</code> 填 B 站 / YouTube 的嵌入地址；文件填 <code>src</code> 和 <code>meta</code>；链接填 <code>url</code>。
+          留空的条目会显示成虚线占位卡。
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>作品集</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+
+      /* ============================================================
+         作品数据：把 src / url 填上即可；留空显示占位卡
+         图片：src 图片地址，cover 可选
+         视频：kind 'file' 用 mp4/webm 直链；'embed' 用嵌入播放地址
+         文件：src 下载地址，meta 例如「PDF · 1.2 MB」
+         链接：url 外部地址
+         ============================================================ */
+      var WORKS = {
+        photos: [
+          { title: '', desc: '', src: '', tag: '' },
+          { title: '', desc: '', src: '', tag: '' },
+          { title: '', desc: '', src: '', tag: '' },
+          { title: '', desc: '', src: '', tag: '' },
+          { title: '', desc: '', src: '', tag: '' },
+          { title: '', desc: '', src: '', tag: '' }
+        ],
+        videos: [
+          { title: '', desc: '', src: '', kind: 'file', tag: '' },
+          { title: '', desc: '', src: '', kind: 'file', tag: '' },
+          { title: '', desc: '', src: '', kind: 'embed', tag: '' }
+        ],
+        files: [
+          { title: '', desc: '', src: '', meta: '', tag: '' },
+          { title: '', desc: '', src: '', meta: '', tag: '' },
+          { title: '', desc: '', src: '', meta: '', tag: '' },
+          { title: '', desc: '', src: '', meta: '', tag: '' }
+        ],
+        links: [
+          { title: '', desc: '', url: '', tag: '' },
+          { title: '', desc: '', url: '', tag: '' },
+          { title: '', desc: '', url: '', tag: '' },
+          { title: '', desc: '', url: '', tag: '' }
+        ]
+      };
+
+      function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+      }
+
+      function placeholder(icon, label) {
+        var box = el('div', 'work-media');
+        box.appendChild(el('span', 'work-icon', icon));
+        box.appendChild(el('span', 'work-ph', label));
+        return box;
+      }
+
+      function updateCounts() {
+        ['photos', 'videos', 'files', 'links'].forEach(function (key) {
+          var filled = WORKS[key].filter(function (w) {
+            return key === 'links' ? w.url : w.src;
+          }).length;
+          var node = document.querySelector('[data-count="' + key + '"]');
+          if (node) node.textContent = filled ? filled + ' 件' : '待添加';
+        });
+      }
+
+      /* ---------- 图片 ---------- */
+      var photoGrid = $('#photoGrid');
+      WORKS.photos.forEach(function (w) {
+        var card = el('figure', 'work-card' + (w.src ? '' : ' empty'));
+        if (w.src) {
+          var media = el('div', 'work-media');
+          var img = document.createElement('img');
+          img.src = w.src;
+          img.alt = w.title || '作品图片';
+          img.loading = 'lazy';
+          media.appendChild(img);
+          media.addEventListener('click', function () {
+            openLightbox(w.src, w.title || '');
+          });
+          card.appendChild(media);
+        } else {
+          card.appendChild(placeholder('🖼️', '图片位 · 待添加'));
+        }
+        var cap = el('figcaption');
+        cap.appendChild(el('strong', null, w.title || '未命名图片'));
+        if (w.desc) cap.appendChild(el('span', null, w.desc));
+        if (w.tag) cap.appendChild(el('em', 'work-tag', w.tag));
+        card.appendChild(cap);
+        photoGrid.appendChild(card);
+      });
+
+      /* ---------- 视频 ---------- */
+      var videoGrid = $('#videoGrid');
+      WORKS.videos.forEach(function (w) {
+        var card = el('div', 'work-card video-card' + (w.src ? '' : ' empty'));
+        if (w.src && w.kind === 'embed') {
+          var frame = el('div', 'video-frame');
+          var iframe = document.createElement('iframe');
+          iframe.src = w.src;
+          iframe.loading = 'lazy';
+          iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+          iframe.allowFullscreen = true;
+          iframe.setAttribute('frameborder', '0');
+          frame.appendChild(iframe);
+          card.appendChild(frame);
+        } else if (w.src) {
+          var vf = el('div', 'video-frame');
+          var video = document.createElement('video');
+          video.src = w.src;
+          video.controls = true;
+          video.preload = 'metadata';
+          video.playsInline = true;
+          vf.appendChild(video);
+          card.appendChild(vf);
+        } else {
+          var ph = placeholder('🎬', '视频位 · 待添加');
+          ph.classList.add('video-frame');
+          card.appendChild(ph);
+        }
+        var body = el('div', 'work-body');
+        body.appendChild(el('strong', null, w.title || '未命名视频'));
+        if (w.desc) body.appendChild(el('span', null, w.desc));
+        if (w.tag) body.appendChild(el('em', 'work-tag', w.tag));
+        card.appendChild(body);
+        videoGrid.appendChild(card);
+      });
+
+      /* ---------- 文件 ---------- */
+      var fileList = $('#fileList');
+      function fileIcon(name) {
+        var s = String(name || '').toLowerCase();
+        if (/\.pdf$/.test(s)) return '📕';
+        if (/\.(docx?|txt|md)$/.test(s)) return '📄';
+        if (/\.(pptx?|key)$/.test(s)) return '📊';
+        if (/\.(zip|rar|7z)$/.test(s)) return '🗜️';
+        if (/\.(xlsx?|csv)$/.test(s)) return '📈';
+        return '📎';
+      }
+      WORKS.files.forEach(function (w) {
+        var row = el('div', 'file-row' + (w.src ? '' : ' empty'));
+        var icon = el('span', 'file-icon', w.src ? fileIcon(w.title) : '📎');
+        var main = el('div', 'file-main');
+        main.appendChild(el('strong', null, w.title || '文件名 · 待添加'));
+        if (w.desc) main.appendChild(el('span', null, w.desc));
+        row.appendChild(icon);
+        row.appendChild(main);
+        if (w.meta) row.appendChild(el('span', 'file-meta', w.meta));
+        if (w.src) {
+          var a = document.createElement('a');
+          a.className = 'btn file-btn';
+          a.href = w.src;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = '打开';
+          row.appendChild(a);
+        } else {
+          row.appendChild(el('span', 'file-meta', '待添加'));
+        }
+        fileList.appendChild(row);
+      });
+
+      /* ---------- 链接 ---------- */
+      var linkGrid = $('#linkGrid');
+      WORKS.links.forEach(function (w) {
+        if (w.url) {
+          var a = document.createElement('a');
+          a.className = 'work-card link-card';
+          a.href = w.url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          var top = el('div', 'link-top');
+          top.appendChild(el('strong', null, w.title || w.url));
+          top.appendChild(el('span', 'link-arrow', '↗'));
+          a.appendChild(top);
+          if (w.desc) a.appendChild(el('span', 'link-desc', w.desc));
+          if (w.tag) a.appendChild(el('em', 'work-tag', w.tag));
+          linkGrid.appendChild(a);
+        } else {
+          var d = el('div', 'work-card link-card empty');
+          var dt = el('div', 'link-top');
+          dt.appendChild(el('strong', null, '链接位 · 待添加'));
+          dt.appendChild(el('span', 'link-arrow', '↗'));
+          d.appendChild(dt);
+          d.appendChild(el('span', 'link-desc', '外部作品或主页'));
+          linkGrid.appendChild(d);
+        }
+      });
+
+      updateCounts();
+
+      /* ---------- 图片大图 ---------- */
+      var lightbox = null;
+      function openLightbox(src, title) {
+        if (!lightbox) {
+          lightbox = el('div', 'lightbox');
+          lightbox.setAttribute('role', 'dialog');
+          lightbox.setAttribute('aria-label', '查看大图');
+          var img = document.createElement('img');
+          img.className = 'lightbox-img';
+          lightbox.appendChild(img);
+          var cap = el('div', 'lightbox-cap');
+          lightbox.appendChild(cap);
+          lightbox.addEventListener('click', function () {
+            lightbox.classList.remove('open');
+          });
+          document.body.appendChild(lightbox);
+          document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') lightbox.classList.remove('open');
+          });
+        }
+        lightbox.querySelector('img').src = src;
+        lightbox.querySelector('.lightbox-cap').textContent = title || '';
+        lightbox.classList.add('open');
+      }
+    })();
+  </script>
+</body>
+</html>
