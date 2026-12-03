@@ -955,6 +955,7 @@ img { max-width: 100%; display: block; }
   gap: 12px;
 }
 .play-head h2 { margin: 0; }
+.play-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .play-head .btn { padding: 6px 14px; font-size: 13px; }
 
 .dice-list {
