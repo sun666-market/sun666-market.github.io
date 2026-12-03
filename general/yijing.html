@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>周易算卦 · 小工具箱</title>
+  <meta name="description" content="在线周易算卦：三枚铜钱摇六爻得本卦变卦，或梅花易数报数/时间起卦，附卦意解读，可接入 DeepSeek 生成 AI 解读。纯本地随机，仅供娱乐。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234568f5'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='700' font-family='sans-serif' text-anchor='middle' fill='%23fff'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+      if (t !== 'dark' && t !== 'light') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">工</span>
+      <span>小工具箱</span>
+    </a>
+    <nav class="nav">
+      <a href="../index.html">首页</a>
+      <a href="../index.html#tools">全部工具</a>
+    </nav>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题">🌙</button>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <div class="page-head">
+        <a class="back-link" href="../index.html#tools">← 返回工具箱</a>
+        <h1>周易算卦</h1>
+        <p>三枚铜钱摇六爻，或梅花易数起卦。心里先想清楚问题，再起卦。</p>
+      </div>
+
+      <div class="tool-layout">
+        <div class="panel">
+          <div class="field">
+            <label for="question">你想问的事（可以不填）</label>
+            <input class="input" id="question" type="text" maxlength="60" autocomplete="off"
+                   placeholder="比如：这次面试要不要去？">
+          </div>
+
+          <div class="field">
+            <label>起卦方式</label>
+            <div class="seg" id="methodSeg">
+              <button type="button" class="active" data-method="coin">铜钱摇卦 · 六爻</button>
+              <button type="button" data-method="meihua">梅花易数 · 报数</button>
+            </div>
+          </div>
+
+          <div id="coinPane">
+            <div class="coins" id="coins" aria-hidden="true">
+              <span>字</span><span>背</span><span>字</span>
+            </div>
+            <div class="qr-actions">
+              <button class="btn btn-primary" id="tossBtn" type="button">摇第一爻</button>
+              <button class="btn" id="resetBtn" type="button">重来</button>
+            </div>
+            <div class="hint" id="tossState" style="margin-top:12px">共六爻，从下往上摇。字为阴、背为阳。</div>
+            <div class="result-list" id="tossList" style="margin-top:14px"></div>
+          </div>
+
+          <div id="meihuaPane" hidden>
+            <div class="field">
+              <label>报两个数（1–99，心里默念问题）</label>
+              <div class="num-pair">
+                <input class="input" id="numA" type="number" min="1" max="99" inputmode="numeric" placeholder="上卦数">
+                <input class="input" id="numB" type="number" min="1" max="99" inputmode="numeric" placeholder="下卦数">
+              </div>
+            </div>
+            <div class="qr-actions">
+              <button class="btn btn-primary" id="meihuaBtn" type="button">用这两个数起卦</button>
+              <button class="btn" id="timeBtn" type="button">用此刻时间起卦</button>
+            </div>
+            <div class="hint" style="margin-top:12px">
+              报数取上卦、下卦和动爻。传统用农历计时，这里用公历时间简化，玩法不变，图个顺手。
+            </div>
+          </div>
+
+          <div class="hint" style="margin-top:14px">
+            卦是随机起的，解读也只是一种自我对话的参考，别把它当成决定。
+          </div>
+
+          <details class="ai-setup" id="aiSetup">
+            <summary>AI 解读设置（可选）</summary>
+            <div class="field">
+              <label for="aiKey">DeepSeek API Key</label>
+              <input class="input" id="aiKey" type="password" autocomplete="off" spellcheck="false"
+                     placeholder="sk-...">
+            </div>
+            <div class="field">
+              <label for="aiModel">模型</label>
+              <select class="input" id="aiModel">
+                <option value="deepseek-flash">deepseek-flash · 快、便宜</option>
+                <option value="deepseek-v4-pro">deepseek-v4-pro · 慢、解读更深入</option>
+              </select>
+            </div>
+            <div class="qr-actions">
+              <button class="btn btn-primary" id="aiSave" type="button">保存</button>
+              <button class="btn" id="aiClear" type="button">清除</button>
+            </div>
+            <div class="hint" id="aiKeyState" style="margin-top:10px"></div>
+            <div class="hint" style="margin-top:8px">
+              和塔罗页共用同一个 Key。Key 只存在你自己的浏览器里，起卦后直接发往 api.deepseek.com。本站没有服务器，也不会上传或收集你的 Key。
+            </div>
+          </details>
+        </div>
+
+        <div class="panel">
+          <h2>怎么看</h2>
+          <div class="result-list">
+            <div class="result-row">
+              <span class="label">本卦</span>
+              <span class="result-value" style="font-weight:400">当下的局面。先看它给你的关键词，别急着下结论。</span>
+            </div>
+            <div class="result-row">
+              <span class="label">动爻</span>
+              <span class="result-value" style="font-weight:400">老阳（9）和老阴（6）会变，标记 ○ / ×，是事情转折的地方。</span>
+            </div>
+            <div class="result-row">
+              <span class="label">变卦</span>
+              <span class="result-value" style="font-weight:400">动爻翻转后得到的新卦，代表接下来的走向。</span>
+            </div>
+            <div class="result-row">
+              <span class="label">梅花</span>
+              <span class="result-value" style="font-weight:400">报两个数或直接用时间起卦，只要一个动爻，适合问一件具体小事。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="resultPanel" hidden>
+        <h2 id="resultTitle">卦象</h2>
+        <div class="hex-pair" id="hexPair"></div>
+        <div class="hint" id="hexNote" style="margin-top:14px"></div>
+
+        <div class="result-list" id="reading" style="margin-top:18px"></div>
+        <div class="hint" id="summary" style="margin-top:14px"></div>
+
+        <div class="ai-reading" id="aiPanel" hidden>
+          <div class="ai-head">
+            <strong>AI 解读</strong>
+            <span class="ai-status" id="aiStatus"></span>
+            <button class="btn" id="aiRetry" type="button">重新生成</button>
+          </div>
+          <div class="ai-text" id="aiText"></div>
+        </div>
+        <div class="hint" id="aiTip" hidden>
+          想要更贴合的解读？在上面「AI 解读设置」里填一个 DeepSeek API Key，起卦后会自动生成个性化解读。
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span data-year>2026</span> 孙新奥 · 小工具箱</span>
+      <span>本地随机 · 仅供娱乐</span>
+    </div>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var $ = window.TB.$;
+
+      /* ============================================================
+         八卦：bits 为自下而上的三爻，1 阳 0 阴
+         顺序对应梅花易数「乾一、兑二、离三、震四、巽五、坎六、艮七、坤八」
+         ============================================================ */
+      var TRIGRAMS = [
+        { name: '乾', sym: '☰', bits: '111', nature: '天', attr: '刚健' },
+        { name: '兑', sym: '☱', bits: '110', nature: '泽', attr: '喜悦' },
+        { name: '离', sym: '☲', bits: '101', nature: '火', attr: '光明' },
+        { name: '震', sym: '☳', bits: '100', nature: '雷', attr: '震动' },
+        { name: '巽', sym: '☴', bits: '011', nature: '风', attr: '顺入' },
+        { name: '坎', sym: '☵', bits: '010', nature: '水', attr: '险陷' },
+        { name: '艮', sym: '☶', bits: '001', nature: '山', attr: '静止' },
+        { name: '坤', sym: '☷', bits: '000', nature: '地', attr: '柔顺' }
+      ];
+
+      /* ============================================================
+         六十四卦：binary（初爻→上爻）+ 卦名 + 关键词 + 现代大意
+         ============================================================ */
+      var HEX = {
+        '111111': ['乾为天', '刚健、进取、自强不息', '势头正盛，适合主动出击，但别过刚。'],
+        '000000': ['坤为地', '包容、承载、顺势', '以柔克刚，跟随而非强推。'],
+        '100010': ['水雷屯', '起步、困难、积蓄', '万事开头难，先立根基别急。'],
+        '010001': ['山水蒙', '蒙昧、求教、启蒙', '信息不足，先问清楚再动。'],
+        '111010': ['水天需', '等待、准备、时机', '不是不做，是等水到渠成。'],
+        '010111': ['天水讼', '争执、分歧、警惕', '能谈就别撕，退一步留余地。'],
+        '010000': ['地水师', '纪律、组织、统率', '要成事靠规矩和带队，不靠蛮干。'],
+        '000010': ['水地比', '亲近、结盟、互助', '找对人比单打独斗强。'],
+        '111011': ['风天小畜', '小有积蓄、暂缓', '力量还不够，先攒再发。'],
+        '110111': ['天泽履', '谨慎、守礼、如履薄冰', '步子放稳，别踩线。'],
+        '111000': ['地天泰', '通达、顺畅、上下和', '顺势推进，别自己找事。'],
+        '000111': ['天地否', '闭塞、隔阂、不通', '先停下沟通，硬推只会更堵。'],
+        '101111': ['天火同人', '同心、合作、公开', '把话摆到明面上，找同路人。'],
+        '111101': ['火天大有', '丰盛、收获、光明', '手里有资源，分享比独占走得远。'],
+        '001000': ['地山谦', '谦虚、低调、有实力不张扬', '越低调越稳。'],
+        '000100': ['雷地豫', '愉悦、预备、顺势而动', '开心可以，但别乐而忘形。'],
+        '100110': ['泽雷随', '跟随、顺应、择善而从', '看准方向再跟，别盲从。'],
+        '011001': ['山风蛊', '积弊、整顿、革新', '旧问题该收拾了，拖只会烂得更深。'],
+        '110000': ['地泽临', '临近、监督、亲自到场', '机会在靠近，主动一点。'],
+        '000011': ['风地观', '观察、审视、看清全局', '先看再动，别急着表态。'],
+        '100101': ['火雷噬嗑', '决断、执法、咬合', '该硬的时候要硬，把规则立起来。'],
+        '101001': ['山火贲', '修饰、文采、包装', '形式重要，但别只剩形式。'],
+        '000001': ['山地剥', '剥落、衰退、守成', '势在退，别逆势加码，保住底线。'],
+        '100000': ['地雷复', '回归、复苏、重新开始', '低谷到头了，从小处重启。'],
+        '100111': ['天雷无妄', '真诚、不妄为、守本分', '别投机，老实做反而顺。'],
+        '111001': ['山天大畜', '积蓄、克制、厚积', '憋住劲，攒够了再放。'],
+        '100001': ['山雷颐', '养、饮食、自我滋养', '先照顾好自己，再谈其他。'],
+        '011110': ['泽风大过', '过度、负重、非常之时', '担子太重，该减就减。'],
+        '010010': ['坎为水', '险、反复、陷', '麻烦会来，稳住心态一关一关过。'],
+        '101101': ['离为火', '光明、依附、热情', '看清方向，也要找对依靠。'],
+        '001110': ['泽山咸', '感应、吸引、两情相悦', '真诚沟通，别玩套路。'],
+        '011100': ['雷风恒', '恒久、坚持、稳定', '靠长期主义，不靠一时冲动。'],
+        '001111': ['天山遁', '退避、隐忍、保全', '该撤就撤，退不是输。'],
+        '111100': ['雷天大壮', '强盛、冲劲、壮大', '有劲别乱使，守住分寸。'],
+        '000101': ['火地晋', '晋升、前进、被看见', '机会在上升，主动展示自己。'],
+        '101000': ['地火明夷', '晦暗、受伤、藏锋', '形势不利，先护好自己少说话。'],
+        '101011': ['风火家人', '家庭、内部、各守其位', '先把内部关系理顺。'],
+        '110101': ['火泽睽', '分歧、对立、求同存异', '看法不同很正常，别强求一致。'],
+        '001010': ['水山蹇', '受阻、绕行、求助', '路堵了，换条路或者找人帮。'],
+        '010100': ['雷水解', '解脱、化解、雨过天晴', '压力在释放，抓住松动的时机。'],
+        '110001': ['山泽损', '减损、舍得、先付出', '少即是多，该砍的砍掉。'],
+        '100011': ['风雷益', '增益、受益、乘势', '有红利就接住，也记得回馈。'],
+        '111110': ['泽天夬', '决断、突破、清除', '该了断就了断，别留尾巴。'],
+        '011111': ['天风姤', '相遇、邂逅、警惕', '机会和诱惑一起来，看清再靠近。'],
+        '000110': ['泽地萃', '聚集、汇合、人气', '把人聚起来，事情才成。'],
+        '011000': ['地风升', '上升、积累、循序渐进', '一步一步往上走，别跳级。'],
+        '010110': ['泽水困', '困顿、受限、守志', '环境不由你，但心态由你。'],
+        '011010': ['水风井', '汲养、资源、稳定供给', '别把老本吃空，维护好源头。'],
+        '101110': ['泽火革', '变革、更新、除旧', '该改就改，但别为了变而变。'],
+        '011101': ['火风鼎', '鼎新、稳定、成事', '新格局要靠稳来托住。'],
+        '100100': ['震为雷', '震动、惊醒、行动', '突发变化别慌，先稳住再应对。'],
+        '001001': ['艮为山', '止、静、界限', '该停就停，停下来才看得清。'],
+        '001011': ['风山渐', '渐进、循序、稳', '慢就是快，按步骤来。'],
+        '110100': ['雷泽归妹', '仓促、关系、名分', '别急着定，条件不成熟就先等。'],
+        '101100': ['雷火丰', '丰盛、高峰、盛极', '处在高点，记得为回落做准备。'],
+        '001101': ['火山旅', '漂泊、出行、暂居', '人在途中，低调谨慎。'],
+        '011011': ['巽为风', '渗透、柔顺、渐进影响', '用软办法，别硬碰。'],
+        '110110': ['兑为泽', '喜悦、沟通、口舌', '多说好话，也当心言多必失。'],
+        '010011': ['风水涣', '涣散、疏通、化解隔阂', '把堵的地方疏通开。'],
+        '110010': ['水泽节', '节制、分寸、规则', '有度才长久，别透支。'],
+        '110011': ['风泽中孚', '诚信、信任、内心真诚', '靠真诚打动人。'],
+        '001100': ['雷山小过', '小过、谨慎、宜小不宜大', '做小事可以，别冒大险。'],
+        '101010': ['水火既济', '完成、平衡、盛极将变', '事情成了，接下来要防松懈。'],
+        '010101': ['火水未济', '未完成、将成、继续', '差最后一步，别松劲。']
+      };
+
+      var POSITIONS = ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻'];
+      var POS_SHORT = ['初', '二', '三', '四', '五', '上'];
+
+      /* ============================================================
+         随机
+         ============================================================ */
+      function randInt(n) {
+        if (window.crypto && window.crypto.getRandomValues) {
+          var buf = new Uint32Array(1);
+          var limit = Math.floor(4294967296 / n) * n;
+          var v;
+          do { window.crypto.getRandomValues(buf); v = buf[0]; } while (v >= limit);
+          return v % n;
+        }
+        return Math.floor(Math.random() * n);
+      }
+
+      /* ============================================================
+         界面
+         ============================================================ */
+      var questionInput = $('#question');
+      var methodSeg = $('#methodSeg');
+      var coinPane = $('#coinPane');
+      var meihuaPane = $('#meihuaPane');
+      var coins = $('#coins');
+      var tossBtn = $('#tossBtn');
+      var resetBtn = $('#resetBtn');
+      var tossState = $('#tossState');
+      var tossList = $('#tossList');
+      var meihuaBtn = $('#meihuaBtn');
+      var timeBtn = $('#timeBtn');
+      var numA = $('#numA');
+      var numB = $('#numB');
+
+      var resultPanel = $('#resultPanel');
+      var resultTitle = $('#resultTitle');
+      var hexPair = $('#hexPair');
+      var hexNote = $('#hexNote');
+      var reading = $('#reading');
+      var summary = $('#summary');
+
+      var method = 'coin';
+      var tosses = [];
+      var tossing = false;
+
+      methodSeg.addEventListener('click', function (e) {
+        var btn = e.target.closest('button[data-method]');
+        if (!btn) return;
+        method = btn.getAttribute('data-method');
+        Array.prototype.forEach.call(methodSeg.children, function (b) {
+          b.classList.toggle('active', b === btn);
+        });
+        coinPane.hidden = method !== 'coin';
+        meihuaPane.hidden = method !== 'meihua';
+        resultPanel.hidden = true;
+        abortAI();
+      });
+
+      function coinFace(v) { return v === 3 ? '背' : '字'; }
+
+      function renderCoins(arr) {
+        coins.innerHTML = '';
+        arr.forEach(function (v) {
+          var s = document.createElement('span');
+          s.textContent = coinFace(v);
+          s.className = v === 3 ? 'coin yang' : 'coin yin';
+          coins.appendChild(s);
+        });
+      }
+
+      function tossName(v) {
+        return v === 6 ? '老阴（6）· 动' : v === 9 ? '老阳（9）· 动'
+          : v === 7 ? '少阳（7）' : '少阴（8）';
+      }
+
+      function addTossRow(index, v) {
+        var row = document.createElement('div');
+        row.className = 'result-row';
+        var label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = POSITIONS[index];
+        var val = document.createElement('span');
+        val.className = 'result-value';
+        val.style.fontWeight = '400';
+        val.textContent = tossName(v) + (v === 6 ? '（×）' : v === 9 ? '（○）' : '');
+        if (v === 6 || v === 9) val.classList.add('move-val');
+        row.appendChild(label);
+        row.appendChild(val);
+        tossList.appendChild(row);
+      }
+
+      tossBtn.addEventListener('click', function () {
+        if (tossing || tosses.length >= 6) return;
+        tossing = true;
+        tossBtn.disabled = true;
+        tossBtn.textContent = '摇动中…';
+
+        var ticks = 0;
+        var timer = setInterval(function () {
+          renderCoins([randInt(2) ? 2 : 3, randInt(2) ? 2 : 3, randInt(2) ? 2 : 3]);
+          coins.classList.add('shaking');
+          if (++ticks > 8) {
+            clearInterval(timer);
+            coins.classList.remove('shaking');
+            var faces = [0, 0, 0].map(function () { return randInt(2) ? 2 : 3; });
+            renderCoins(faces);
+            var v = faces[0] + faces[1] + faces[2];
+            var idx = tosses.length;
+            tosses.push(v);
+            addTossRow(idx, v);
+            tossState.textContent = POSITIONS[idx] + '：' + tossName(v) +
+              '（共 ' + tosses.length + ' / 6 爻）';
+            tossing = false;
+
+            if (tosses.length === 6) {
+              tossBtn.textContent = '六爻已成';
+              tossBtn.disabled = true;
+              setTimeout(function () {
+                castFromTosses();
+                tossBtn.textContent = '已起卦，重来请点「重来」';
+              }, 380);
+            } else {
+              tossBtn.disabled = false;
+              tossBtn.textContent = '摇第' + ['二', '三', '四', '五', '六'][tosses.length - 1] + '爻';
+            }
+          }
+        }, 70);
+      });
+
+      resetBtn.addEventListener('click', function () {
+        tosses = [];
+        tossList.innerHTML = '';
+        renderCoins([2, 3, 2]);
+        tossBtn.disabled = false;
+        tossBtn.textContent = '摇第一爻';
+        tossState.textContent = '共六爻，从下往上摇。字为阴、背为阳。';
+        resultPanel.hidden = true;
+        abortAI();
+      });
+
+      function castFromTosses() {
+        // 6/7/8/9 -> bits
+        var bits = tosses.map(function (v) { return (v === 7 || v === 9) ? '1' : '0'; }).join('');
+        var moving = [];
+        tosses.forEach(function (v, i) { if (v === 6 || v === 9) moving.push(i); });
+        showResult({ bits: bits, moving: moving, mode: 'coin' });
+      }
+
+      /* ---------- 梅花易数 ---------- */
+      function trigramIndex(n) {
+        var r = n % 8;
+        if (r === 0) r = 8;
+        return r - 1; // 乾1 -> 0
+      }
+
+      function castMeihua(a, b, source) {
+        var upperIdx = trigramIndex(a);
+        var lowerIdx = trigramIndex(b);
+        var sum = a + b;
+        var moveR = sum % 6;
+        if (moveR === 0) moveR = 6;
+        var moveIdx = moveR - 1; // 初爻 = 0
+
+        var lower = TRIGRAMS[lowerIdx];
+        var upper = TRIGRAMS[upperIdx];
+        var bits = (lower.bits + upper.bits).split('');
+        var wasYang = bits[moveIdx] === '1';
+        // 阳爻动变阴，阴爻动变阳
+        var moving = [moveIdx];
+        showResult({
+          bits: bits.join(''),
+          moving: moving,
+          moveValue: wasYang ? 9 : 6,
+          mode: 'meihua',
+          source: source
+        });
+      }
+
+      meihuaBtn.addEventListener('click', function () {
+        var a = parseInt(numA.value, 10);
+        var b = parseInt(numB.value, 10);
+        if (!(a >= 1) || !(b >= 1)) {
+          hexNote.textContent = '';
+          resultPanel.hidden = false;
+          resultTitle.textContent = '请输入两个 1–99 的数';
+          hexPair.innerHTML = '';
+          summary.textContent = '';
+          reading.innerHTML = '';
+          return;
+        }
+        castMeihua(a, b, '报数 ' + a + ' / ' + b);
+        resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      timeBtn.addEventListener('click', function () {
+        var d = new Date();
+        var a = d.getFullYear() + (d.getMonth() + 1) + d.getDate();
+        var b = a + d.getHours();
+        castMeihua(a, b, '公历 ' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() +
+          ' ' + d.getHours() + ' 时');
+        resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      /* ---------- 渲染卦象 ---------- */
+      function trigramOf(bits) {
+        for (var i = 0; i < TRIGRAMS.length; i++) {
+          if (TRIGRAMS[i].bits === bits) return TRIGRAMS[i];
+        }
+        return TRIGRAMS[0];
+      }
+
+      function makeHexFigure(bits, moving, isChanged, label) {
+        var lowerBits = bits.slice(0, 3);
+        var upperBits = bits.slice(3, 6);
+        var lower = trigramOf(lowerBits);
+        var upper = trigramOf(upperBits);
+        var info = HEX[bits] || ['未知卦', '', ''];
+
+        var fig = document.createElement('div');
+        fig.className = 'hex-fig' + (isChanged ? ' is-changed' : '');
+
+        var bars = document.createElement('div');
+        bars.className = 'hex-bars';
+        for (var i = 5; i >= 0; i--) {
+          var yang = bits.charAt(i) === '1';
+          var row = document.createElement('div');
+          row.className = 'hex-line ' + (yang ? 'yang' : 'yin') +
+            (moving.indexOf(i) >= 0 ? ' moving' : '');
+          row.title = POSITIONS[i] + (yang ? ' · 阳' : ' · 阴');
+          if (yang) {
+            row.appendChild(document.createElement('i'));
+          } else {
+            row.appendChild(document.createElement('i'));
+            row.appendChild(document.createElement('i'));
+          }
+          bars.appendChild(row);
+        }
+
+        var cap = document.createElement('div');
+        cap.className = 'hex-cap';
+        cap.textContent = label;
+
+        var name = document.createElement('strong');
+        name.className = 'hex-name';
+        name.textContent = info[0];
+
+        var sub = document.createElement('span');
+        sub.className = 'hex-sub';
+        sub.textContent = '上' + upper.name + ' · 下' + lower.name;
+
+        fig.appendChild(bars);
+        fig.appendChild(cap);
+        fig.appendChild(name);
+        fig.appendChild(sub);
+        return fig;
+      }
+
+      function showResult(st) {
+        var bits = st.bits;
+        var moving = st.moving || [];
+        var lower = trigramOf(bits.slice(0, 3));
+        var upper = trigramOf(bits.slice(3, 6));
+        var info = HEX[bits] || ['未知卦', '', ''];
+        var changedBits = bits.split('').map(function (c, i) {
+          return moving.indexOf(i) >= 0 ? (c === '1' ? '0' : '1') : c;
+        }).join('');
+        var changedInfo = HEX[changedBits] || ['未知卦', '', ''];
+
+        var q = questionInput.value.trim();
+        resultTitle.textContent = q ? '关于「' + q + '」' : '卦象';
+        hexPair.innerHTML = '';
+        reading.innerHTML = '';
+        summary.textContent = '';
+        hexNote.textContent = '';
+
+        hexPair.appendChild(makeHexFigure(bits, moving, false, '本卦'));
+        if (moving.length) {
+          var arrow = document.createElement('div');
+          arrow.className = 'hex-arrow';
+          arrow.textContent = '→';
+          hexPair.appendChild(arrow);
+          hexPair.appendChild(makeHexFigure(changedBits, [], true, '变卦'));
+        }
+
+        // 卦名与大意
+        addReadRow('本卦', info[0] + '（' + info[1] + '）：' + info[2]);
+        moving.forEach(function (i) {
+          addReadRow(POSITIONS[i], '动爻：' + (st.mode === 'meihua'
+            ? '此爻发生变化，事情的关键看这里。'
+            : '这一爻由' + (st.bits.charAt(i) === '1' ? '阳转阴' : '阴转阳') + '，是转折点。'));
+        });
+        if (moving.length) {
+          addReadRow('变卦', changedInfo[0] + '（' + changedInfo[1] + '）：' + changedInfo[2]);
+        }
+
+        hexNote.textContent = '上卦 ' + upper.name + '（' + upper.sym + ' ' + upper.nature + '）· 下卦 ' +
+          lower.name + '（' + lower.sym + ' ' + lower.nature + '）' +
+          (moving.length ? ' · 动爻 ' + moving.map(function (i) { return POS_SHORT[i]; }).join('、') : ' · 无动爻');
+
+        summary.textContent = makeSummary(moving.length, info[0], changedInfo[0], st.mode);
+
+        resultPanel.hidden = false;
+        lastResult = {
+          bits: bits,
+          moving: moving,
+          changedBits: changedBits,
+          mode: st.mode,
+          question: q,
+          source: st.source || (st.mode === 'coin' ? '三枚铜钱摇卦' : '梅花易数')
+        };
+        requestAI(lastResult);
+      }
+
+      function addReadRow(labelText, valueText) {
+        var row = document.createElement('div');
+        row.className = 'result-row';
+        var label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = labelText;
+        var val = document.createElement('span');
+        val.className = 'result-value';
+        val.style.fontWeight = '400';
+        val.textContent = valueText;
+        row.appendChild(label);
+        row.appendChild(val);
+        reading.appendChild(row);
+      }
+
+      function makeSummary(moveCount, name, changedName, mode) {
+        if (!moveCount) {
+          return '这一卦没有动爻，局面相对稳定，重点看「' + name + '」本身的提示。';
+        }
+        if (mode === 'meihua') {
+          return '梅花易数只有一个动爻，事情的关键就落在那条变动的爻上；变卦「' + changedName + '」提示后面的走向。';
+        }
+        if (moveCount === 1) {
+          return '一爻动，重点看这一爻：它是整件事的转折点，变卦「' + changedName + '」是变化后的方向。';
+        }
+        if (moveCount >= 4) {
+          return '动爻很多，局面变化剧烈。可以多留意变卦「' + changedName + '」，那更接近接下来的走势。';
+        }
+        return '多爻动，事情正在变化中。本卦看现状，动爻看关键环节，变卦「' + changedName + '」看后续。';
+      }
+
+      /* ============================================================
+         AI 解读（与塔罗页共用 tb-ds-key / tb-ds-model）
+         ============================================================ */
+      var aiSetup = $('#aiSetup');
+      var aiKey = $('#aiKey');
+      var aiModel = $('#aiModel');
+      var aiSave = $('#aiSave');
+      var aiClear = $('#aiClear');
+      var aiKeyState = $('#aiKeyState');
+      var aiPanel = $('#aiPanel');
+      var aiStatus = $('#aiStatus');
+      var aiText = $('#aiText');
+      var aiRetry = $('#aiRetry');
+      var aiTip = $('#aiTip');
+
+      var KEY_STORE = 'tb-ds-key';
+      var MODEL_STORE = 'tb-ds-model';
+      var lastResult = null;
+      var aiAbort = null;
+
+      function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+      function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+      function getAIKey() { return lsGet(KEY_STORE); }
+      function getAIModel() { return lsGet(MODEL_STORE) || 'deepseek-flash'; }
+
+      function abortAI() {
+        if (aiAbort) aiAbort.abort();
+        aiPanel.hidden = true;
+        aiText.textContent = '';
+        aiStatus.textContent = '';
+      }
+
+      function updateKeyState() {
+        var k = getAIKey();
+        if (k) {
+          aiKeyState.textContent = '已保存 Key（长度 ' + k.length + '），只存在本机浏览器。';
+          aiKeyState.className = 'hint ok-hint';
+          aiKey.value = '';
+          aiKey.placeholder = '已保存，输入新 Key 可替换';
+        } else {
+          aiKeyState.textContent = '还没有设置 Key，AI 解读未启用。';
+          aiKeyState.className = 'hint';
+          aiKey.placeholder = 'sk-...';
+        }
+        aiTip.hidden = !!k;
+      }
+
+      aiModel.value = getAIModel();
+
+      aiSave.addEventListener('click', function () {
+        var v = aiKey.value.trim();
+        if (!v) {
+          aiKeyState.textContent = '请先粘贴 DeepSeek API Key。';
+          aiKeyState.className = 'hint err-hint';
+          return;
+        }
+        lsSet(KEY_STORE, v);
+        lsSet(MODEL_STORE, aiModel.value);
+        aiSetup.open = false;
+        updateKeyState();
+      });
+
+      aiClear.addEventListener('click', function () {
+        lsDel(KEY_STORE);
+        lsDel(MODEL_STORE);
+        aiModel.value = 'deepseek-flash';
+        abortAI();
+        updateKeyState();
+      });
+
+      aiModel.addEventListener('change', function () {
+        if (getAIKey()) lsSet(MODEL_STORE, aiModel.value);
+      });
+
+      function buildMessages(r) {
+        var info = HEX[r.bits] || ['未知卦', '', ''];
+        var changed = r.moving.length ? (HEX[r.changedBits] || ['未知卦', '', '']) : null;
+        var lower = trigramOf(r.bits.slice(0, 3));
+        var upper = trigramOf(r.bits.slice(3, 6));
+
+        var system = '你是一名周易解读助手，用简体中文写作。风格温和、务实、不说教，不宿命论，' +
+          '不说“命中注定”“一定会”这类绝对的话。根据起卦结果和提问者的问题，给出贴合当下处境的解读，' +
+          '200–350 字，分 2–3 个自然段，纯文本，不要 Markdown 标题、列表或加粗。' +
+          '结合本卦的含义、动爻和变卦（如果有）说明现状、关键点和后续走向，最后给 1–2 条具体、能马上做的小建议。' +
+          '不提供医疗、法律、投资等专业建议。';
+
+        var parts = [];
+        parts.push('问题：' + (r.question || '没有具体问题，只想知道当下需要注意什么'));
+        parts.push('起卦方式：' + r.source);
+        parts.push('本卦：' + info[0] + '（上' + upper.name + '下' + lower.name + '），关键词：' + info[1] + '。' + info[2]);
+        if (r.moving.length) {
+          parts.push('动爻：' + r.moving.map(function (i) { return POSITIONS[i]; }).join('、'));
+          parts.push('变卦：' + changed[0] + '，关键词：' + changed[1] + '。' + changed[2]);
+        } else {
+          parts.push('动爻：无，只有本卦。');
+        }
+        parts.push('请给出解读。');
+
+        return [
+          { role: 'system', content: system },
+          { role: 'user', content: parts.join('\n') }
+        ];
+      }
+
+      var AI_ERR = {
+        401: 'Key 无效或已过期，请重新填写。',
+        402: 'DeepSeek 账户余额不足。',
+        422: '请求参数有误，换一个模型再试。',
+        429: '请求太频繁，稍等一会儿再试。',
+        500: 'DeepSeek 服务暂时出错，稍后再试。',
+        503: 'DeepSeek 服务繁忙，稍后再试。'
+      };
+
+      function requestAI(r) {
+        var key = getAIKey();
+        if (!key || !r) { aiTip.hidden = false; return; }
+        if (aiAbort) aiAbort.abort();
+        var ctrl = new AbortController();
+        aiAbort = ctrl;
+
+        aiPanel.hidden = false;
+        aiText.textContent = '';
+        aiStatus.textContent = '生成中…';
+        aiStatus.className = 'ai-status';
+        aiRetry.disabled = true;
+        aiTip.hidden = true;
+
+        var payload = {
+          model: getAIModel(),
+          messages: buildMessages(r),
+          max_tokens: 3000,
+          stream: true
+        };
+
+        var finished = false;
+        function finish(text) {
+          if (finished) return;
+          finished = true;
+          if (!aiText.textContent.trim()) {
+            aiStatus.textContent = '生成失败';
+            aiText.textContent = '⚠ 模型没有返回正文（可能被截断或额度不足），请点「重新生成」再试。';
+          } else {
+            aiStatus.textContent = text || '仅供娱乐参考';
+          }
+          aiRetry.disabled = false;
+        }
+
+        fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + key
+          },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        }).then(function (res) {
+          if (!res.ok) {
+            return res.text().then(function (t) {
+              var detail = '';
+              try { detail = JSON.parse(t).error.message || ''; } catch (e) {}
+              if (res.status === 401) detail = '';
+              throw new Error(AI_ERR[res.status] || ('请求失败（' + res.status + '）' + (detail ? '：' + detail : '')));
+            });
+          }
+
+          var reader = res.body.getReader();
+          var decoder = new TextDecoder('utf-8');
+          var buf = '';
+
+          function pump() {
+            return reader.read().then(function (rr) {
+              if (rr.done) { finish(); return; }
+              buf += decoder.decode(rr.value, { stream: true });
+              var idx;
+              while ((idx = buf.indexOf('\n')) >= 0) {
+                var line = buf.slice(0, idx).trim();
+                buf = buf.slice(idx + 1);
+                if (line.indexOf('data:') !== 0) continue;
+                var data = line.slice(5).trim();
+                if (data === '[DONE]') { finish(); return; }
+                try {
+                  var j = JSON.parse(data);
+                  var delta = j.choices && j.choices[0] && j.choices[0].delta;
+                  if (delta && delta.content) aiText.textContent += delta.content;
+                } catch (e) {}
+              }
+              return pump();
+            });
+          }
+          return pump();
+        }).catch(function (e) {
+          if (e.name === 'AbortError') return;
+          var msg = e.message || '请求失败';
+          if (e instanceof TypeError) msg = '网络或跨域请求失败，检查网络后再试。';
+          aiStatus.textContent = '生成失败';
+          aiText.textContent += (aiText.textContent ? '\n\n' : '') + '⚠ ' + msg;
+          aiRetry.disabled = false;
+        });
+      }
+
+      aiRetry.addEventListener('click', function () {
+        if (lastResult) requestAI(lastResult);
+      });
+
+      updateKeyState();
+
+      /* 初始牌面 */
+      renderCoins([2, 3, 2]);
+    })();
+  </script>
+</body>
+</html>
